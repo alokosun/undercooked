@@ -45,6 +45,8 @@ CLIENT_SRC =
 
 TEST_GEN_SRC = tests/test-main.cpp
 
+TEST_GEN_WINDOWS_SRC = tests/test-main.cpp
+
 # ==========================================
 # Object files
 # ==========================================
@@ -56,6 +58,8 @@ LINUX_OBJ = $(patsubst %.cpp,build/linux/%.o,$(COMMON_SRC) $(CLIENT_SRC))
 WINDOWS_OBJ = $(patsubst %.cpp,build/windows/%.o,$(COMMON_SRC) $(CLIENT_SRC))
 
 TEST_GEN_OBJ = $(patsubst %.cpp,build/tests/%.o,$(COMMON_SRC) $(TEST_GEN_SRC))
+
+TEST_GEN_WINDOWS_OBJ = $(patsubst %.cpp,build/tests/windows/%.o,$(COMMON_SRC) $(TEST_GEN_WINDOWS_SRC))
 
 # ==========================================
 # Build targets
@@ -87,6 +91,10 @@ test: build/tests/test-general.out
 build/tests/test-general.out: $(TEST_GEN_OBJ)
 	$(LINUX_CXX) $^ -o $@
 
+test-windows: build/tests/windows/test-general.exe
+build/tests/windows/test-general.exe: $(TEST_GEN_WINDOWS_OBJ)
+	$(WINDOWS_CXX) $^ -o $@ $(WINDOWS_LIBS)
+
 # ==========================================
 # Compilation rules
 # ==========================================
@@ -107,10 +115,15 @@ build/tests/%.o: %.cpp
 	mkdir -p $(dir $@)
 	$(LINUX_CXX) $(CPPFLAGS) $(CXXFLAGS) -DTEST_BUILD -MMD -MP -c $< -o $@
 
+build/tests/windows/%.o: %.cpp
+	mkdir -p $(dir $@)
+	$(WINDOWS_CXX) $(CPPFLAGS) $(CXXFLAGS) -DTEST_BIULD -MMD -MP -c $< -o $@
+
 # Automatically include generated header dependencies
 -include $(HOST_OBJ:.o=.d)
 -include $(CLIENT_OBJ:.o=.d)
 -include $(TEST_GEN_OBJ:.o=.d)
+-include $(TEST_GEN_WINDOWS_OBJ:.o=.d)
 
 # ==========================================
 # Cleanup
