@@ -65,6 +65,20 @@ bool bind_port(Socket& s, uint16_t port) {
     sock.sin_family = AF_INET; //ipv4
     sock.sin_port = htons(port); //the port.
     sock.sin_addr.s_addr = INADDR_ANY; //any address/interface
+
+    //removes timeout issues from TCP. ChatGPT generated fix.
+    //only include if needed later down the line.
+    /*int opt = 1;
+    if (setsockopt(
+        s,
+        SOL_SOCKET,
+        SO_REUSEADDR,
+        &opt,
+        sizeof(opt)
+    ) < 0) {
+        return false;
+    } */
+
     return (bind(s, (struct sockaddr*)&sock, sizeof(sock)) == 0); //bind
 }
 
@@ -178,6 +192,7 @@ bool resolve(const std::string& host, uint16_t port, Address& out) {
     //handle success
     if (status == 0 && result != nullptr) {
         out = sockaddr_to_Address(*(reinterpret_cast<sockaddr_in*>(result->ai_addr)));
+        out.port = port;
         freeaddrinfo(result);
         return true;
     }

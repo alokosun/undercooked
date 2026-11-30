@@ -39,9 +39,10 @@ COMMON_SRC = \
 
 # Raspberry Pi host
 HOST_SRC = \
-    server/main.cpp
+    tests/host/host-base-TCP.cpp
 
-CLIENT_SRC = 
+CLIENT_SRC = \
+	tests/client/client-base-TCP.cpp
 
 TEST_GEN_SRC = tests/test-main.cpp
 
