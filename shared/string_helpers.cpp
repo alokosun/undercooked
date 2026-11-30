@@ -1,13 +1,4 @@
-#ifndef STRING_HELPERS_CPP
-#define STRING_HELPERS_CPP
-
-/*
-Mildly batshit number of to_string functions. For debugging usage.
-*/
-
-#include "api.h"
-#include "Item.h"
-#include "protocol.h"
+#include "string_helpers.h"
 
 std::string to_string(ItemType i) {
     switch (i) {
@@ -87,5 +78,3 @@ std::string to_string(const GameSnapshot& s) {
     }
     return str + "Score: " + std::to_string(s.score) + " points";
 }
-
-#endif

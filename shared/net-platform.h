@@ -23,6 +23,7 @@ static uint16_t UDP_PORT = 8006;
   #include <sys/socket.h>
   #include <netinet/in.h>
   #include <netinet/in.h>
+  #include <netdb.h>
   using Socket = int;
   using SocketLength = socklen_t;
   const Socket BAD_SOCKET = -1;
