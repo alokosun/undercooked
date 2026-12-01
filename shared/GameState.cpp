@@ -572,7 +572,7 @@ GameSnapshot GameState::getSnapshot() const
     snapshot.player1.playerId = player1.getId();
     snapshot.player1.x = player1.getX();
     snapshot.player1.y = player1.getY();
-    snapshot.player1.holdingItem = player1.isHoldingItem();
+    snapshot.player1.heldItemType = ItemType::None;
 
     if (player1.isHoldingItem())
     {
@@ -589,7 +589,7 @@ GameSnapshot GameState::getSnapshot() const
     snapshot.player2.playerId = player2.getId();
     snapshot.player2.x = player2.getX();
     snapshot.player2.y = player2.getY();
-    snapshot.player2.holdingItem = player2.isHoldingItem();
+    snapshot.player2.heldItemType = ItemType::None;
 
     if (player2.isHoldingItem())
     {

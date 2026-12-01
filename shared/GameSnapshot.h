@@ -11,9 +11,8 @@ struct PlayerSnapshot
     int playerId;
     float x;
     float y;
-    bool holdingItem;
-    ItemType heldItemType;
-    
+    ItemType heldItemType = ItemType::None;
+
     Direction facing = Direction::Down;
     PlayerAction currentAction = PlayerAction::Idle;
 };

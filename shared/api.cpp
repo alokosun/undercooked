@@ -84,19 +84,12 @@ uint8_t player_action_to_flags(PlayerAction action)
 // PLAYERSNAPSHOT to/from protocol
 UDP_PlayerSnapshot to_protocol(const PlayerSnapshot& s)
 {
-    uint8_t held = 0;
-
-    if (s.holdingItem)
-    {
-        held = static_cast<uint8_t>(s.heldItemType) + 1;
-    }
-
     return UDP_PlayerSnapshot {
         to_uint8(s.playerId),
         to_int16(s.x),
         to_int16(s.y),
         uint8_t(s.facing),
-        held,
+        uint8_t(s.heldItemType),
         player_action_to_flags(s.currentAction)
     };
 }
@@ -109,45 +102,26 @@ PlayerSnapshot from_protocol(const UDP_PlayerSnapshot& su)
     snapshot.x = float(su.x);
     snapshot.y = float(su.y);
 
-    snapshot.holdingItem = (su.held != 0);
-
-    if (snapshot.holdingItem)
-    {
-        snapshot.heldItemType =
-            static_cast<ItemType>(su.held - 1);
-    }
+    snapshot.heldItemType =
+        static_cast<ItemType>(su.held);
 
     snapshot.facing =
         static_cast<Direction>(su.facing);
 
     if (su.flags & kFlagChopping)
-    {
         snapshot.currentAction = PlayerAction::Chopping;
-    }
     else if (su.flags & kFlagCooking)
-    {
         snapshot.currentAction = PlayerAction::Cooking;
-    }
     else if (su.flags & kFlagPlating)
-    {
         snapshot.currentAction = PlayerAction::Plating;
-    }
     else if (su.flags & kFlagServing)
-    {
         snapshot.currentAction = PlayerAction::Serving;
-    }
     else if (su.flags & kFlagPickup)
-    {
         snapshot.currentAction = PlayerAction::PickingUp;
-    }
     else if (su.flags & kFlagDrop)
-    {
         snapshot.currentAction = PlayerAction::Dropping;
-    }
     else
-    {
         snapshot.currentAction = PlayerAction::Idle;
-    }
 
     return snapshot;
 }

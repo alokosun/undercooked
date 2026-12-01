@@ -79,23 +79,13 @@ int main()
         << std::endl;
 
     test.player1 = PlayerSnapshot {
-        67,
-        -67,
-        -67,
-        true,
-        ItemType::Tomato,
-        Direction::Left,
-        PlayerAction::Chopping
+        67, -67, -67, ItemType::Tomato,
+        Direction::Left, PlayerAction::Chopping
     };
 
     test.player2 = PlayerSnapshot {
-        1,
-        69,
-        69,
-        true,
-        ItemType::Plate,
-        Direction::Right,
-        PlayerAction::Cooking
+        1, 69, 69, ItemType::Plate,
+        Direction::Right, PlayerAction::Cooking
     };
 
     test.stations[0] =

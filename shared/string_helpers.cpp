@@ -11,6 +11,8 @@ Mildly batshit number of to_string functions. For debugging usage.
 
 std::string to_string(ItemType i) {
     switch (i) {
+        case ItemType::None:
+            return "None";
         case ItemType::Lettuce:
             return "Lettuce";
         case ItemType::Tomato:
@@ -51,11 +53,23 @@ std::string to_string(RecipeType r) {
     return "Unknown";
 }
 
+std::string to_string(const PlayerSnapshot& s)
+{
+    std::string str =
+        "Player " +
+        std::to_string(s.playerId) +
+        " at (" +
+        std::to_string(s.x) +
+        "," +
+        std::to_string(s.y) +
+        ") holding ";
 
-std::string to_string(const PlayerSnapshot& s) {
-    std::string str = "Player " + std::to_string(s.playerId) + " at (" + std::to_string(s.x) + "," + std::to_string(s.y) + ") holding ";
-    if (!s.holdingItem) return str + "nothing";
-    else return str + to_string(s.heldItemType);
+    if (s.heldItemType == ItemType::None)
+    {
+        return str + "nothing";
+    }
+
+    return str + to_string(s.heldItemType);
 }
 
 std::string to_string(const StationSnapshot& s) {
