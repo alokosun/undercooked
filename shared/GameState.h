@@ -78,6 +78,8 @@ public:
     bool handleAction(int playerId, ActionType action, int targetId = -1);
 
     GameSnapshot getSnapshot() const;
+
+    void updatePlayerActions(float deltaTime);
 };
 
 #endif

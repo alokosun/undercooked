@@ -33,6 +33,7 @@ private:
 
     Direction facing;
     PlayerAction currentAction;
+    float actionTimeRemaining;
 
 public:
     Player(int playerId, float startX, float startY);
@@ -56,6 +57,9 @@ public:
 
     PlayerAction getCurrentAction() const;
     void setCurrentAction(PlayerAction action);
+
+    void startAction(PlayerAction action, float duration);
+    void updateAction(float deltaTime);
 };
 
 #endif

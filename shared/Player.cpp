@@ -6,7 +6,8 @@ Player::Player(int playerId, float startX, float startY)
       y(startY),
       heldItem(nullptr),
       facing(Direction::Down),
-      currentAction(PlayerAction::Idle)
+      currentAction(PlayerAction::Idle),
+      actionTimeRemaining(0.0f)
 {
 }
 
@@ -84,4 +85,26 @@ PlayerAction Player::getCurrentAction() const
 void Player::setCurrentAction(PlayerAction action)
 {
     currentAction = action;
+}
+
+void Player::startAction(PlayerAction action, float duration)
+{
+    currentAction = action;
+    actionTimeRemaining = duration;
+}
+
+void Player::updateAction(float deltaTime)
+{
+    if (currentAction == PlayerAction::Idle)
+    {
+        return;
+    }
+
+    actionTimeRemaining -= deltaTime;
+
+    if (actionTimeRemaining <= 0.0f)
+    {
+        actionTimeRemaining = 0.0f;
+        currentAction = PlayerAction::Idle;
+    }
 }

@@ -530,27 +530,27 @@ bool GameState::handleAction(int playerId, ActionType action, int targetId)
     switch (action)
     {
         case ActionType::Pickup:
-            player->setCurrentAction(PlayerAction::PickingUp);
+            player->startAction(PlayerAction::PickingUp, 0.25f);
             break;
 
         case ActionType::Drop:
-            player->setCurrentAction(PlayerAction::Dropping);
+            player->startAction(PlayerAction::Dropping, 0.25f);
             break;
 
         case ActionType::Chop:
-            player->setCurrentAction(PlayerAction::Chopping);
+            player->startAction(PlayerAction::Chopping, 0.5f);
             break;
 
         case ActionType::Cook:
-            player->setCurrentAction(PlayerAction::Cooking);
+            player->startAction(PlayerAction::Cooking, 0.5f);
             break;
 
         case ActionType::Plate:
-            player->setCurrentAction(PlayerAction::Plating);
+            player->startAction(PlayerAction::Plating, 0.35f);
             break;
 
         case ActionType::Serve:
-            player->setCurrentAction(PlayerAction::Serving);
+            player->startAction(PlayerAction::Serving, 0.5f);
             break;
 
         default:
@@ -657,4 +657,10 @@ GameSnapshot GameState::getSnapshot() const
     snapshot.score = score;
 
     return snapshot;
+}
+
+void GameState::updatePlayerActions(float deltaTime)
+{
+    player1.updateAction(deltaTime);
+    player2.updateAction(deltaTime);
 }
