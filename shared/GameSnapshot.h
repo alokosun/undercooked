@@ -42,7 +42,10 @@ struct GameSnapshot
     PlayerSnapshot player2;
 
     StationSnapshot stations[MAX_STATIONS];
+    int stationCount = 0;
+
     OrderSnapshot orders[MAX_ORDERS];
+    int orderCount = 0;
 
     int score;
 };

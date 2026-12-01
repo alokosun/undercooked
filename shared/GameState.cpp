@@ -589,7 +589,10 @@ GameSnapshot GameState::getSnapshot() const
     // Stations
     // -----------------------------
 
-    for (int i = 0; i < MAX_STATIONS; i++)
+    snapshot.stationCount =
+        static_cast<int>(stations.size());
+
+    for (int i = 0; i < snapshot.stationCount; i++)
     {
         const Station& station = stations[i];
 
@@ -618,7 +621,10 @@ GameSnapshot GameState::getSnapshot() const
     // Orders
     // -----------------------------
 
-    for (int i = 0; i < MAX_ORDERS; i++)
+    snapshot.orderCount =
+        static_cast<int>(orders.size());
+
+    for (int i = 0; i < snapshot.orderCount; i++)
     {
         snapshot.orders[i].orderId =
             orders[i].getId();
