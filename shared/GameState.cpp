@@ -3,8 +3,8 @@
 
 GameState::GameState()
     : players{
-          Player(1, 1.0f, 1.0f),
-          Player(2, 8.0f, 6.0f)
+          Player(1, 1, 1),
+          Player(2, 8, 6)
       },
       score(0)
 {
@@ -69,8 +69,8 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
         return false;
     }
 
-    int newX = static_cast<int>(player->getX()) + dx;
-    int newY = static_cast<int>(player->getY()) + dy;
+    int newX = player->getX() + dx;
+    int newY = player->getY() + dy;
 
     if (!kitchenMap.isWalkable(newX, newY))
     {
@@ -84,8 +84,8 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
             continue;
         }
 
-        if (static_cast<int>(players[i].getX()) == newX &&
-            static_cast<int>(players[i].getY()) == newY)
+        if (players[i].getX() == newX &&
+            players[i].getY() == newY)
         {
             return false;
         }
@@ -108,10 +108,7 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
         player->setFacing(Direction::Up);
     }
 
-    player->setPosition(
-        static_cast<float>(newX),
-        static_cast<float>(newY)
-    );
+    player->setPosition(newX, newY);
 
     return true;
 }
@@ -215,8 +212,8 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
         return false;
     }
 
-    int playerX = static_cast<int>(player->getX());
-    int playerY = static_cast<int>(player->getY());
+    int playerX = player->getX();
+    int playerY = player->getY();
 
     int dx = std::abs(playerX - station->getX());
     int dy = std::abs(playerY - station->getY());
@@ -553,10 +550,18 @@ GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
 
-   const Player& p1 = players[0];
+    // ========================================================
+    // Players
+    // ========================================================
+
+    const Player& p1 = players[0];
     const Player& p2 = players[1];
 
+
+    // -----------------------------
     // Player 1
+    // -----------------------------
+
     snapshot.player1.playerId = p1.getId();
     snapshot.player1.x = p1.getX();
     snapshot.player1.y = p1.getY();
@@ -568,10 +573,17 @@ GameSnapshot GameState::getSnapshot() const
             p1.getHeldItem()->getType();
     }
 
-    snapshot.player1.facing = p1.getFacing();
-    snapshot.player1.currentAction = p1.getCurrentAction();
+    snapshot.player1.facing =
+        p1.getFacing();
 
+    snapshot.player1.currentAction =
+        p1.getCurrentAction();
+
+
+    // -----------------------------
     // Player 2
+    // -----------------------------
+
     snapshot.player2.playerId = p2.getId();
     snapshot.player2.x = p2.getX();
     snapshot.player2.y = p2.getY();
@@ -583,18 +595,36 @@ GameSnapshot GameState::getSnapshot() const
             p2.getHeldItem()->getType();
     }
 
-    snapshot.player2.facing = p2.getFacing();
-    snapshot.player2.currentAction = p2.getCurrentAction();
-    // -----------------------------
+    snapshot.player2.facing =
+        p2.getFacing();
+
+    snapshot.player2.currentAction =
+        p2.getCurrentAction();
+
+
+    // ========================================================
     // Stations
-    // -----------------------------
+    // ========================================================
 
-    snapshot.stationCount =
-        static_cast<int>(stations.size());
+    // Only include stations that currently contain an item.
+    // Empty stations do not need to be repeatedly transmitted,
+    // because their location/type are already defined by the map.
 
-    for (int i = 0; i < snapshot.stationCount; i++)
+    snapshot.stationCount = 0;
+
+    for (const Station& station : stations)
     {
-        const Station& station = stations[i];
+        if (!station.isOccupied())
+        {
+            continue;
+        }
+
+        if (snapshot.stationCount >= MAX_STATIONS)
+        {
+            break;
+        }
+
+        int i = snapshot.stationCount;
 
         snapshot.stations[i].stationId =
             station.getId();
@@ -605,24 +635,32 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.stations[i].cookingTimeRemaining =
             station.getCookingTimeRemaining();
 
-        if (station.isOccupied())
-        {
-            Item* item = station.getItem();
+        Item* item = station.getItem();
 
+        if (item != nullptr)
+        {
             snapshot.stations[i].itemType =
                 item->getType();
 
             snapshot.stations[i].itemState =
                 item->getState();
         }
+
+        snapshot.stationCount++;
     }
 
-    // -----------------------------
+
+    // ========================================================
     // Orders
-    // -----------------------------
+    // ========================================================
 
     snapshot.orderCount =
         static_cast<int>(orders.size());
+
+    if (snapshot.orderCount > MAX_ORDERS)
+    {
+        snapshot.orderCount = MAX_ORDERS;
+    }
 
     for (int i = 0; i < snapshot.orderCount; i++)
     {
@@ -642,9 +680,10 @@ GameSnapshot GameState::getSnapshot() const
             orders[i].isExpired();
     }
 
-    // -----------------------------
+
+    // ========================================================
     // Score
-    // -----------------------------
+    // ========================================================
 
     snapshot.score = score;
 

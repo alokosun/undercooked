@@ -1,5 +1,5 @@
-//Author: Grace
-//Encode and decode single game snapshot - uses 71 bytes atm.
+// Author: Grace / updated for current GameSnapshot implementation
+// Tests player action timing and GameSnapshot encode/decode.
 
 #include <iostream>
 #include <iomanip>
@@ -10,143 +10,179 @@
 #include "api.h"
 #include "GameState.h"
 #include "Item.h"
+#include "Player.h"
+#include "Settings.h"
 #include "string_helpers.cpp"
 
-short BUFFER_CAPACITY = 80;
+constexpr int BUFFER_CAPACITY = 80;
 
 int main()
 {
-    // ------------------------------------------------
+    // ============================================================
     // PLAYER ACTION TIMER TEST
-    // ------------------------------------------------
+    // ============================================================
 
     std::cout << "=== Player Action Timer Test ===" << std::endl;
 
-    Player timerTestPlayer(99, 0, 0);
+    Player actionTestPlayer(99, 0.0f, 0.0f);
 
-    timerTestPlayer.startAction(
+    actionTestPlayer.startAction(
         PlayerAction::Chopping,
         0.5f
     );
 
-    std::cout << "Action starts as chopping: "
-              << (timerTestPlayer.getCurrentAction() == PlayerAction::Chopping
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    std::cout
+        << "Action starts as chopping: "
+        << (actionTestPlayer.getCurrentAction() ==
+                    PlayerAction::Chopping
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
 
-    timerTestPlayer.updateAction(0.25f);
+    actionTestPlayer.updateAction(0.25f);
 
-    std::cout << "Action still active after 0.25 sec: "
-              << (timerTestPlayer.getCurrentAction() == PlayerAction::Chopping
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    std::cout
+        << "Action still active after 0.25 sec: "
+        << (actionTestPlayer.getCurrentAction() ==
+                    PlayerAction::Chopping
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
 
-    timerTestPlayer.updateAction(0.25f);
+    actionTestPlayer.updateAction(0.25f);
 
-    std::cout << "Action returns to idle after 0.5 sec: "
-              << (timerTestPlayer.getCurrentAction() == PlayerAction::Idle
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    std::cout
+        << "Action returns to idle after 0.5 sec: "
+        << (actionTestPlayer.getCurrentAction() ==
+                    PlayerAction::Idle
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+
+    // ============================================================
+    // GAME SNAPSHOT PACKET TEST
+    // ============================================================
 
     std::cout << std::endl;
-
-
-    // ------------------------------------------------
-    // GAME SNAPSHOT PACKET TEST
-    // ------------------------------------------------
-
     std::cout << "=== Game Snapshot Packet Test ===" << std::endl;
 
-    std::cout << "Buffer Capacity: "
-              << BUFFER_CAPACITY
-              << std::endl;
+    std::cout
+        << "Buffer Capacity: "
+        << BUFFER_CAPACITY
+        << std::endl;
 
     uint8_t BUFFER[BUFFER_CAPACITY]{};
 
-    Buffer_Writer w =
-        Buffer_Writer(BUFFER, BUFFER_CAPACITY);
+    Buffer_Writer w(
+        BUFFER,
+        BUFFER_CAPACITY
+    );
 
-    Buffer_Reader r =
-        Buffer_Reader(BUFFER, BUFFER_CAPACITY);
+    Buffer_Reader r(
+        BUFFER,
+        BUFFER_CAPACITY
+    );
 
     GameSnapshot test{};
 
+
+    // ------------------------------------------------------------
+    // Players
+    // ------------------------------------------------------------
+
     std::cout
-        << "Player Test: sending player 67 with position (-67, -67) holding a tomato"
+        << "Player Test: sending player 67 with position "
+        << "(-67, -67) holding a tomato"
         << std::endl;
 
     test.player1 = PlayerSnapshot {
-        67, -67, -67, ItemType::Tomato,
-        Direction::Left, PlayerAction::Chopping
+        67,
+        -67,
+        -67,
+        ItemType::Tomato,
+        Direction::Left,
+        PlayerAction::Chopping
     };
 
     test.player2 = PlayerSnapshot {
-        1, 69, 69, ItemType::Plate,
-        Direction::Right, PlayerAction::Cooking
+        1,
+        69,
+        69,
+        ItemType::Plate,
+        Direction::Right,
+        PlayerAction::Cooking
     };
 
-    test.stations[0] =
-        StationSnapshot {
-            0,
-            true,
-            ItemType::Bun,
-            ItemState::Raw,
-            0
-        };
 
-    test.stations[1] =
-        StationSnapshot {
-            1,
-            true,
-            ItemType::Patty,
-            ItemState::Cooking,
-            2
-        };
+    // ------------------------------------------------------------
+    // Stations
+    //
+    // Only relevant/occupied stations are placed into the snapshot.
+    // This tests the new stationCount behavior.
+    // ------------------------------------------------------------
 
-    test.stations[2] =
-        StationSnapshot {
-            2,
-            true,
-            ItemType::Lettuce,
-            ItemState::Chopped,
-            0
-        };
+    test.stationCount = 4;
 
-    test.stations[3] =
-        StationSnapshot {
-            3,
-            false
-        };
+    test.stations[0] = StationSnapshot {
+        0,
+        true,
+        ItemType::Bun,
+        ItemState::Raw,
+        0
+    };
 
-    test.stations[4] =
-        StationSnapshot {
-            4,
-            true,
-            ItemType::Patty,
-            ItemState::Cooked,
-            1000
-        };
+    test.stations[1] = StationSnapshot {
+        1,
+        true,
+        ItemType::Patty,
+        ItemState::Cooking,
+        2
+    };
 
-    test.orders[0] =
-        OrderSnapshot {
-            0,
-            RecipeType::Burger,
-            30,
-            false,
-            false
-        };
+    test.stations[2] = StationSnapshot {
+        2,
+        true,
+        ItemType::Lettuce,
+        ItemState::Chopped,
+        0
+    };
 
-    test.orders[1] =
-        OrderSnapshot {
-            1,
-            RecipeType::Salad,
-            30,
-            true,
-            false
-        };
+    test.stations[3] = StationSnapshot {
+        4,
+        true,
+        ItemType::Patty,
+        ItemState::Cooked,
+        1000
+    };
+
+
+    // ------------------------------------------------------------
+    // Orders
+    // ------------------------------------------------------------
+
+    test.orderCount = 2;
+
+    test.orders[0] = OrderSnapshot {
+        0,
+        RecipeType::Burger,
+        30,
+        false,
+        false
+    };
+
+    test.orders[1] = OrderSnapshot {
+        1,
+        RecipeType::Salad,
+        30,
+        true,
+        false
+    };
+
+
+    // ------------------------------------------------------------
+    // Score
+    // ------------------------------------------------------------
 
     test.score =
         int('s') +
@@ -156,20 +192,37 @@ int main()
         int('k') +
         int('y');
 
-    std::cout << "Test:"
-              << std::endl
-              << to_string(test)
-              << std::endl;
+
+    // ------------------------------------------------------------
+    // Print original snapshot
+    // ------------------------------------------------------------
+
+    std::cout << "Test:" << std::endl;
+    std::cout << to_string(test) << std::endl;
+
+
+    // ------------------------------------------------------------
+    // Convert and encode
+    // ------------------------------------------------------------
+
+    UDP_Snapshot protocolSnapshot =
+        to_protocol(test);
 
     encode(
         w,
-        to_protocol(test)
+        protocolSnapshot
     );
 
-    std::cout << "After encode, "
-              << std::to_string(w.remaining())
-              << " bytes remaining."
-              << std::endl;
+    std::cout
+        << "After encode, "
+        << w.remaining()
+        << " bytes remaining."
+        << std::endl;
+
+
+    // ------------------------------------------------------------
+    // Print encoded buffer
+    // ------------------------------------------------------------
 
     std::cout << "BUFFER" << std::endl;
 
@@ -190,52 +243,95 @@ int main()
 
     std::cout << std::dec << std::endl;
 
-    UDP_Snapshot api_fail;
+
+    // ------------------------------------------------------------
+    // Decode
+    // ------------------------------------------------------------
+
+    UDP_Snapshot decodedProtocol{};
 
     decode(
         r,
-        api_fail
+        decodedProtocol
     );
 
-    GameSnapshot test_decode =
-        from_protocol(api_fail);
+    GameSnapshot testDecode =
+        from_protocol(decodedProtocol);
 
-    std::cout << "Player 1 facing preserved: "
-              << (test_decode.player1.facing == Direction::Left
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
 
-    std::cout << "Player 2 facing preserved: "
-              << (test_decode.player2.facing == Direction::Right
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    // ------------------------------------------------------------
+    // Validation
+    // ------------------------------------------------------------
 
-    std::cout << "Player 1 action preserved: "
-              << (test_decode.player1.currentAction == PlayerAction::Chopping
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    std::cout
+        << "Player 1 facing preserved: "
+        << (testDecode.player1.facing ==
+                    Direction::Left
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
 
-    std::cout << "Player 2 action preserved: "
-              << (test_decode.player2.currentAction == PlayerAction::Cooking
-                      ? "PASS"
-                      : "FAIL")
-              << std::endl;
+    std::cout
+        << "Player 2 facing preserved: "
+        << (testDecode.player2.facing ==
+                    Direction::Right
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
 
-    std::cout << "DECODED TEST"
-              << std::endl
-              << to_string(test_decode)
-              << std::endl;
+    std::cout
+        << "Player 1 action preserved: "
+        << (testDecode.player1.currentAction ==
+                    PlayerAction::Chopping
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+    std::cout
+        << "Player 2 action preserved: "
+        << (testDecode.player2.currentAction ==
+                    PlayerAction::Cooking
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+    std::cout
+        << "Station count preserved: "
+        << (testDecode.stationCount == 4
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+    std::cout
+        << "Order count preserved: "
+        << (testDecode.orderCount == 2
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+    std::cout
+        << "Player 1 held item preserved: "
+        << (testDecode.player1.heldItemType ==
+                    ItemType::Tomato
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+    std::cout
+        << "Player 2 held item preserved: "
+        << (testDecode.player2.heldItemType ==
+                    ItemType::Plate
+                ? "PASS"
+                : "FAIL")
+        << std::endl;
+
+
+    // ------------------------------------------------------------
+    // Print decoded snapshot
+    // ------------------------------------------------------------
+
+    std::cout << "DECODED TEST" << std::endl;
+    std::cout << to_string(testDecode) << std::endl;
 
     return 0;
-}
-
-void clear_buffer(uint8_t* b, size_t capacity)
-{
-    for (size_t i = 0; i < capacity; i++)
-    {
-        b[i] = 0;
-    }
 }
