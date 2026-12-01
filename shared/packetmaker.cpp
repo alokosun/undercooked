@@ -1,5 +1,21 @@
 #include "packetmaker.h"
 
+//PING
+void encode(Buffer_Writer& w, const TCP_Ping& p) {
+    w.u32(p.nonce);
+}
+void decode(Buffer_Reader& r, TCP_Ping& p) {
+    p.nonce = r.u32();
+}
+
+//PING RETURN
+void encode(Buffer_Writer& w, const TCP_PingReturn& p) {
+    w.u32(p.nonce);
+}
+void decode(Buffer_Reader& r, TCP_PingReturn p) {
+    p.nonce = r.u32();
+}
+
 //GAME SNAPSHOT
 void encode (Buffer_Writer& w, const UDP_Snapshot& s) {
     w.u32(s.tick);
@@ -38,7 +54,6 @@ void decode(Buffer_Reader& r, UDP_Snapshot& s) {
         decode(r, s.stations[i]);
     }
 }
-
 
 //PLAYER SNAPSHOT
 void encode(Buffer_Writer& w, const UDP_PlayerSnapshot& s) {

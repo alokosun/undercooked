@@ -10,7 +10,15 @@
 #include "protocol.h"
 #include "serialization.h"
 
-//snapshot
+//Ping
+void encode(Buffer_Writer& w, const TCP_Ping& p);
+void decode(Buffer_Reader& r, TCP_Ping& p);
+
+//PingReturn
+void encode(Buffer_Writer& w, const TCP_PingReturn& p);
+void decode(Buffer_Reader& w, TCP_PingReturn& p);
+
+//Snapshot
 void encode(Buffer_Writer& w, const UDP_Snapshot& s);
 void decode(Buffer_Reader& r, UDP_Snapshot& s);
 

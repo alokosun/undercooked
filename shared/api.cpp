@@ -1,6 +1,165 @@
 #include "api.h"
 
 #include <cmath>
+#include <iostream>
+
+Network_API::Network_API(bool host_) {
+    platform_init();
+
+    host = host_;
+
+    //TCP socket creation
+    TCP = tcp_create();
+    if (!valid_socket(TCP)) {
+        std::cerr << "TCP creation failed \n";
+        close();
+        return;
+    }
+
+    //bind TCP socket
+    if (host) {
+        if (!bind_port(TCP, TCP_PORT)) {
+            std::cerr << "Bind failed\n";
+            close_socket(TCP);
+            platform_shutdown();
+            close();
+            return;
+        }
+    }
+
+    //TODO: UDP SOCKET CREATION
+
+    //TODO: bind UDP socket
+
+}
+
+bool Network_API::TCP_connect_with_client() {
+    if (!listen_on(TCP, 5)) {
+        std::cerr << "Listen failed\n";
+        close_socket(TCP);
+        close();
+        return false;
+    }
+
+    std::cout << "Waiting for client...\n";
+
+    Result result;
+    Address peer;
+
+    Socket client = accept_client(TCP, &peer, &result);
+
+    if (!valid_socket(client)) {
+        std::cerr << "Accept failed\n";
+        close_socket(TCP);
+        close();
+        return false;
+    }
+
+    clients.push_back(client);
+
+    std::cout << "Connected to " << peer.to_string() << "\n";
+    return true;
+}
+
+bool Network_API::TCP_connect_to_server(const std::string& hostname) {
+    if (!resolve(hostname, TCP_PORT, server)) {
+        std::cerr << "Resolving hostname failed" << std::endl;
+        return false;
+    }
+    std::cout << "Resolved: " << server.to_string() << "\n";
+
+    IoResult connection = connect_to(TCP, server);
+
+    if (connection.result != Result::Ok) {
+        std::cerr << "Connect failed: "
+                  << connection.os_error << "\n";
+        return false;
+    }
+
+    std::cout << "Connected to host\n";
+    return true;
+}
+
+//Adds TCP bit stream to FrameAccumulator
+bool Network_API::receive_TCP_stream() {
+    // Receive raw TCP information
+    uint8_t buffer[MAX_PACKET_SIZE];
+    IoResult received;
+    if (host) received = tcp_recv(clients[0], buffer, sizeof(buffer) - 1);
+    else received = tcp_recv(TCP, buffer, sizeof(buffer) - 1);
+
+    if (received.result != Result::Ok || received.bytes < 0) {
+        std::cerr << "Receive of bit stream failed" << std::endl;
+        return false;
+    }
+    //send to FrameAccumulator and get next frame.
+    frames.append(buffer, received.bytes);
+
+    //huzzah success
+    return true;
+}
+
+static std::string to_string(const Status& s) {
+    switch(s) {
+        case Status::Frame:
+            return "Frame";
+        case Status::NeedMore:
+            return "NeedMore";
+        case Status::Error:
+            return "Error";
+    }
+}
+
+bool Network_API::next_TCP_message(Frame& F) {
+    Status s = frames.next(F);
+    //std::cout << "Frame status " << to_string(s) << std::endl;
+    
+    //make sure entire frame is extracted
+    if (s != Status::Frame) {
+        if (s == Status::NeedMore) std::cerr << "TCP packet not received in its entirety" << std::endl;
+        else std::cerr << "Error occurred when extracting frame" << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+bool Network_API::send_Ping() {
+    size_t packet_size = 10;
+    uint8_t buffer[packet_size];
+    Buffer_Writer W = Buffer_Writer(buffer, packet_size);
+    TCP_Ping p {};
+    encode(W, p);
+    return TCP_send(TcpType::Ping, buffer, W);
+}
+
+bool Network_API::send_PingReturn() {
+    size_t packet_size = 10;
+    uint8_t buffer[packet_size];
+    Buffer_Writer W = Buffer_Writer(buffer, packet_size);
+    TCP_PingReturn p {};
+    encode(W, p);
+    return TCP_send(TcpType::PingReturn, buffer, W);
+}
+
+void Network_API::close() {
+    close_socket(TCP);
+    close_socket(UDP);
+    platform_shutdown();
+}
+
+bool Network_API::TCP_send(TcpType type, const uint8_t* buffer, const Buffer_Writer& W) {
+    std::vector<uint8_t> packet;
+    if (!build_frame(uint8_t(type), buffer, W.size(), packet)) return false;
+    IoResult R;
+    R = tcp_send(TCP, packet.data(), packet.size());
+    if (R.result != Result::Ok) {
+        std::cout << "Error: " << std::to_string(R.os_error) << std::endl;
+        return false;
+    }
+
+    return true;
+}
 
 uint8_t* broadcast_snapshot(const OrderSnapshot& s) {
     size_t capacity = MAX_PACKET_SIZE;

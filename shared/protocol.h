@@ -13,7 +13,7 @@
 //  Start       S->C  u8 w, u8 h, w*h tiles, u8 n, n*(id,x,y), u32 start_tick
 //  Leave       C->S  (empty)                                      clean quit
 //  PlayerLeft  S->C  u8 id, u8 reason
-//  Ping/Pong   both  u32 nonce                                    heartbeat / RTT
+//  Ping/PingReturn   both  u32 nonce                                    heartbeat / RTT
 //
 // UDP game channel. Packet = [UdpHeader (10 bytes)][payload]. Loss is expected.
 //
@@ -49,7 +49,7 @@ const PlayerId InvalidPlayer = 0xFF;
 
 enum class TcpType : uint8_t {
   Hello = 1, Welcome = 2, Reject = 3, LobbyState = 4, Ready = 5, ChooseChef = 6,
-  Start = 7, Leave = 8, PlayerLeft = 9, Ping = 10, Pong = 11,
+  Start = 7, Leave = 8, PlayerLeft = 9, Ping = 10, PingReturn = 11, None = 12
 };
 
 enum class UdpType : uint8_t { 
@@ -132,7 +132,7 @@ struct TCP_PlayerLeft {
 
 struct TCP_Ping { uint32_t nonce = 0; };
 
-struct TCP_Pong { uint32_t nonce = 0; };
+struct TCP_PingReturn { uint32_t nonce = 0; };
 
 // ---- UDP message payloads ----
 struct UDP_Hello { Token token = 0; };

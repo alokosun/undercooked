@@ -4,7 +4,8 @@
 # Compiler configuration
 # ==========================================
 
-HOST_CXX    ?= aarch64-linux-gnu-g++
+#HOST_CXX    ?= aarch64-linux-gnu-g++
+HOST_CXX ?= g++
 LINUX_CXX   ?= g++
 WINDOWS_CXX ?= x86_64-w64-mingw32-g++
 
@@ -39,10 +40,10 @@ COMMON_SRC = \
 
 # Raspberry Pi host
 HOST_SRC = \
-    tests/host/host-base-TCP.cpp
+    tests/host/host-TCP-frame.cpp
 
 CLIENT_SRC = \
-	tests/client/client-base-TCP.cpp
+	tests/client/client-TCP-frame.cpp
 
 TEST_GEN_SRC = tests/test-main.cpp
 
@@ -77,9 +78,9 @@ build/host/host.out: $(HOST_OBJ)
 	$(HOST_CXX) $^ -o $@
 
 # Linux client
-linux: build/linux/client.o
+linux: build/linux/client.out
 
-build/linux/client.o: $(LINUX_OBJ)
+build/linux/client.out: $(LINUX_OBJ)
 	$(LINUX_CXX) $^ -o $@
 
 # Windows client

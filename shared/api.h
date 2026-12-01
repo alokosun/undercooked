@@ -9,8 +9,32 @@
 #include "GameSnapshot.h"
 #include "packetmaker.h"
 #include "serialization.h"
+#include "net-common.h"
+#include "net-platform.h"
 
 const int MAX_PACKET_SIZE = 100;
+
+class Network_API {
+    public:
+        Network_API(bool host);
+        bool TCP_connect_with_client();
+        bool TCP_connect_to_server(const std::string& hostname);
+        bool receive_TCP_stream();
+        bool next_TCP_message(Frame& F);
+        bool send_Ping();
+        bool send_PingReturn();
+        void close();
+    private:
+        Address address;
+        Socket TCP;
+        Socket UDP;
+        std::vector<Socket> clients;
+        Address server;
+        bool host;
+        FrameAccumulator frames;
+
+        bool TCP_send(TcpType type, const uint8_t* buffer, const Buffer_Writer& W);
+};
 
 uint8_t* broadcast_snapshot(const OrderSnapshot& s);
 
