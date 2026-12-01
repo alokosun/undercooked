@@ -603,7 +603,7 @@ GameSnapshot GameState::getSnapshot() const
     // Stations
     // -----------------------------
 
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < MAX_STATIONS; i++)
     {
         const Station& station = stations[i];
 
@@ -632,7 +632,7 @@ GameSnapshot GameState::getSnapshot() const
     // Orders
     // -----------------------------
 
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < MAX_ORDERS; i++)
     {
         snapshot.orders[i].orderId =
             orders[i].getId();

@@ -35,11 +35,9 @@
 #include "GameSnapshot.h"
 #include "Player.h"
 #include "Map.h"
+#include "Settings.h"
 
 const short PROTOCOL_VERSION = 1;
-const short MAX_PLAYERS = 2;
-const short MAX_ORDERS = 2;
-const short MAX_STATIONS = 5;
 const short INPUT_REDUNDANCY = 4;
 
 using PlayerId = uint8_t;

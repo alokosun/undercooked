@@ -5,6 +5,7 @@
 #define GAMESNAPSHOT_H
 
 #include "Player.h"
+#include "Settings.h"
 
 struct PlayerSnapshot
 {
@@ -40,8 +41,8 @@ struct GameSnapshot
     PlayerSnapshot player1;
     PlayerSnapshot player2;
 
-    StationSnapshot stations[5];
-    OrderSnapshot orders[2];
+    StationSnapshot stations[MAX_STATIONS];
+    OrderSnapshot orders[MAX_ORDERS];
 
     int score;
 };
