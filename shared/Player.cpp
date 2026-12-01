@@ -1,6 +1,6 @@
 #include "Player.h"
 
-Player::Player(int playerId, float startX, float startY)
+Player::Player(int playerId, int startX, int startY)
     : id(playerId),
       x(startX),
       y(startY),
@@ -16,17 +16,17 @@ int Player::getId() const
     return id;
 }
 
-float Player::getX() const
+int Player::getX() const
 {
     return x;
 }
 
-float Player::getY() const
+int Player::getY() const
 {
     return y;
 }
 
-void Player::setPosition(float newX, float newY)
+void Player::setPosition(int newX, int newY)
 {
     x = newX;
     y = newY;

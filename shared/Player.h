@@ -26,8 +26,8 @@ class Player
 {
 private:
     int id;
-    float x;
-    float y;
+    int x;
+    int y;
 
     Item* heldItem;
 
@@ -36,14 +36,16 @@ private:
     float actionTimeRemaining;
 
 public:
-    Player(int playerId, float startX, float startY);
+
+    Player(int playerId, int startX, int startY);
 
     int getId() const;
 
-    float getX() const;
-    float getY() const;
+    int getX() const;
+    int getY() const;
 
-    void setPosition(float newX, float newY);
+    void setPosition(int newX, int newY);
+
     void move(float dx, float dy);
 
     bool isHoldingItem() const;
