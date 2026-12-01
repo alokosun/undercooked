@@ -4,15 +4,18 @@
 #ifndef GAMESNAPSHOT_H
 #define GAMESNAPSHOT_H
 
-#include "Item.h"
+#include "Player.h"
+#include "Settings.h"
 
 struct PlayerSnapshot
 {
     int playerId;
     float x;
     float y;
-    bool holdingItem;
-    ItemType heldItemType;
+    ItemType heldItemType = ItemType::None;
+
+    Direction facing = Direction::Down;
+    PlayerAction currentAction = PlayerAction::Idle;
 };
 
 struct StationSnapshot
@@ -38,8 +41,11 @@ struct GameSnapshot
     PlayerSnapshot player1;
     PlayerSnapshot player2;
 
-    StationSnapshot stations[5];
-    OrderSnapshot orders[2];
+    StationSnapshot stations[MAX_STATIONS];
+    int stationCount = 0;
+
+    OrderSnapshot orders[MAX_ORDERS];
+    int orderCount = 0;
 
     int score;
 };

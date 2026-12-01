@@ -8,6 +8,7 @@
 #include "Player.h"
 #include "Station.h"
 #include "GameSnapshot.h"
+#include "Settings.h"
 
 enum class ActionType
 {
@@ -28,8 +29,9 @@ class GameState
 private:
     Map kitchenMap;
 
-    Player player1;
-    Player player2;
+    Player players[MAX_PLAYERS];
+    Player* getPlayer(int playerId);
+    const Player* getPlayer(int playerId) const;
 
     std::vector<Station> stations;
 
@@ -78,6 +80,8 @@ public:
     bool handleAction(int playerId, ActionType action, int targetId = -1);
 
     GameSnapshot getSnapshot() const;
+
+    void updatePlayerActions(float deltaTime);
 };
 
 #endif

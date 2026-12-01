@@ -35,11 +35,9 @@
 #include "GameSnapshot.h"
 #include "Player.h"
 #include "Map.h"
+#include "Settings.h"
 
 const short PROTOCOL_VERSION = 1;
-const short MAX_PLAYERS = 2;
-const short MAX_ORDERS = 2;
-const short MAX_STATIONS = 5;
 const short INPUT_REDUNDANCY = 4;
 
 using PlayerId = uint8_t;
@@ -67,6 +65,14 @@ enum class LeaveReason : uint8_t {
 // Input button bits.
 constexpr uint8_t kBtnInteract = 1 << 0;
 constexpr uint8_t kBtnPickDrop = 1 << 1;
+
+// Player action flags used in UDP_PlayerSnapshot.flags
+constexpr uint8_t kFlagChopping = 1 << 0;
+constexpr uint8_t kFlagCooking  = 1 << 1;
+constexpr uint8_t kFlagPlating  = 1 << 2;
+constexpr uint8_t kFlagServing  = 1 << 3;
+constexpr uint8_t kFlagPickup   = 1 << 4;
+constexpr uint8_t kFlagDrop     = 1 << 5;
 
 inline bool is_known_tcp_type(uint8_t t) { return t >= 1 && t <= 11; }
 inline bool is_known_udp_type(uint8_t t) { return t >= 1 && t <= 4; }

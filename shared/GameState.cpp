@@ -2,8 +2,10 @@
 #include "GameState.h"
 
 GameState::GameState()
-    : player1(1, 1.0f, 1.0f),
-      player2(2, 8.0f, 6.0f),
+    : players{
+          Player(1, 1, 1),
+          Player(2, 8, 6)
+      },
       score(0)
 {
     stations.emplace_back(1, StationType::IngredientStation, 2, 2);
@@ -16,15 +18,42 @@ GameState::GameState()
     orders.emplace_back(2, RecipeType::Burger, 90);
 }
 
+Player* GameState::getPlayer(int playerId)
+{
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        if (players[i].getId() == playerId)
+        {
+            return &players[i];
+        }
+    }
+
+    return nullptr;
+}
+
+const Player* GameState::getPlayer(int playerId) const
+{
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        if (players[i].getId() == playerId)
+        {
+            return &players[i];
+        }
+    }
+
+    return nullptr;
+}
+
 Player& GameState::getPlayer1()
 {
-    return player1;
+    return players[0];
 }
 
 Player& GameState::getPlayer2()
 {
-    return player2;
+    return players[1];
 }
+
 
 const Map& GameState::getMap() const
 {
@@ -33,41 +62,53 @@ const Map& GameState::getMap() const
 
 bool GameState::movePlayer(int playerId, int dx, int dy)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
 
-    int newX = static_cast<int>(player->getX()) + dx;
-    int newY = static_cast<int>(player->getY()) + dy;
+    int newX = player->getX() + dx;
+    int newY = player->getY() + dy;
 
     if (!kitchenMap.isWalkable(newX, newY))
     {
         return false;
     }
 
-    Player& otherPlayer = (playerId == 1) ? player2 : player1;
-
-    if (newX == static_cast<int>(otherPlayer.getX()) &&
-        newY == static_cast<int>(otherPlayer.getY()))
+    for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        return false;
+        if (players[i].getId() == playerId)
+        {
+            continue;
+        }
+
+        if (players[i].getX() == newX &&
+            players[i].getY() == newY)
+        {
+            return false;
+        }
     }
 
-    player->setPosition(
-        static_cast<float>(newX),
-        static_cast<float>(newY)
-    );
+    if (dx > 0)
+    {
+        player->setFacing(Direction::Right);
+    }
+    else if (dx < 0)
+    {
+        player->setFacing(Direction::Left);
+    }
+    else if (dy > 0)
+    {
+        player->setFacing(Direction::Down);
+    }
+    else if (dy < 0)
+    {
+        player->setFacing(Direction::Up);
+    }
+
+    player->setPosition(newX, newY);
 
     return true;
 }
@@ -157,17 +198,9 @@ bool GameState::finishCookingAtStation(int stationId)
 
 bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -179,8 +212,8 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
         return false;
     }
 
-    int playerX = static_cast<int>(player->getX());
-    int playerY = static_cast<int>(player->getY());
+    int playerX = player->getX();
+    int playerY = player->getY();
 
     int dx = std::abs(playerX - station->getX());
     int dy = std::abs(playerY - station->getY());
@@ -190,17 +223,9 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
 
 bool GameState::pickupFromStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -229,17 +254,9 @@ bool GameState::pickupFromStation(int playerId, int stationId)
 
 bool GameState::dropAtStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -274,17 +291,10 @@ bool GameState::dropAtStation(int playerId, int stationId)
 
 bool GameState::plateItem(int playerId, int stationId)
 {
-    Player* player = nullptr;
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    Player* player = getPlayer(playerId);
+
+    if (player == nullptr)
     {
         return false;
     }
@@ -442,84 +452,179 @@ void GameState::updateCookingTimers(int seconds)
 
 bool GameState::handleAction(int playerId, ActionType action, int targetId)
 {
+    Player* player = getPlayer(playerId);
+
+    if (player == nullptr)
+    {
+        return false;
+    }
+
+    bool success = false;
+
     switch (action)
     {
         case ActionType::MoveUp:
-            return movePlayer(playerId, 0, -1);
+            success = movePlayer(playerId, 0, -1);
+            break;
 
         case ActionType::MoveDown:
-            return movePlayer(playerId, 0, 1);
+            success = movePlayer(playerId, 0, 1);
+            break;
 
         case ActionType::MoveLeft:
-            return movePlayer(playerId, -1, 0);
+            success = movePlayer(playerId, -1, 0);
+            break;
 
         case ActionType::MoveRight:
-            return movePlayer(playerId, 1, 0);
+            success = movePlayer(playerId, 1, 0);
+            break;
 
         case ActionType::Pickup:
-            return pickupFromStation(playerId, targetId);
+            success = pickupFromStation(playerId, targetId);
+            break;
 
         case ActionType::Drop:
-            return dropAtStation(playerId, targetId);
+            success = dropAtStation(playerId, targetId);
+            break;
 
         case ActionType::Chop:
-            return chopAtStation(playerId, targetId);
+            success = chopAtStation(playerId, targetId);
+            break;
 
         case ActionType::Cook:
-            return startCookingAtStation(playerId, targetId);
+            success = startCookingAtStation(playerId, targetId);
+            break;
 
         case ActionType::Plate:
-            return plateItem(playerId, targetId);
+            success = plateItem(playerId, targetId);
+            break;
 
         case ActionType::Serve:
-            return serveOrder(playerId, targetId);
+            success = serveOrder(playerId, targetId);
+            break;
 
         default:
             return false;
     }
+
+    if (!success)
+    {
+        return false;
+    }
+
+    switch (action)
+    {
+        case ActionType::Pickup:
+            player->startAction(PlayerAction::PickingUp, 0.25f);
+            break;
+
+        case ActionType::Drop:
+            player->startAction(PlayerAction::Dropping, 0.25f);
+            break;
+
+        case ActionType::Chop:
+            player->startAction(PlayerAction::Chopping, 0.5f);
+            break;
+
+        case ActionType::Cook:
+            player->startAction(PlayerAction::Cooking, 0.5f);
+            break;
+
+        case ActionType::Plate:
+            player->startAction(PlayerAction::Plating, 0.35f);
+            break;
+
+        case ActionType::Serve:
+            player->startAction(PlayerAction::Serving, 0.5f);
+            break;
+
+        default:
+            player->setCurrentAction(PlayerAction::Idle);
+            break;
+    }
+
+    return true;
 }
 
 GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
 
+    // ========================================================
+    // Players
+    // ========================================================
+
+    const Player& p1 = players[0];
+    const Player& p2 = players[1];
+
+
     // -----------------------------
     // Player 1
     // -----------------------------
 
-    snapshot.player1.playerId = player1.getId();
-    snapshot.player1.x = player1.getX();
-    snapshot.player1.y = player1.getY();
-    snapshot.player1.holdingItem = player1.isHoldingItem();
+    snapshot.player1.playerId = p1.getId();
+    snapshot.player1.x = p1.getX();
+    snapshot.player1.y = p1.getY();
+    snapshot.player1.heldItemType = ItemType::None;
 
-    if (player1.isHoldingItem())
+    if (p1.isHoldingItem())
     {
         snapshot.player1.heldItemType =
-            player1.getHeldItem()->getType();
+            p1.getHeldItem()->getType();
     }
+
+    snapshot.player1.facing =
+        p1.getFacing();
+
+    snapshot.player1.currentAction =
+        p1.getCurrentAction();
+
 
     // -----------------------------
     // Player 2
     // -----------------------------
 
-    snapshot.player2.playerId = player2.getId();
-    snapshot.player2.x = player2.getX();
-    snapshot.player2.y = player2.getY();
-    snapshot.player2.holdingItem = player2.isHoldingItem();
+    snapshot.player2.playerId = p2.getId();
+    snapshot.player2.x = p2.getX();
+    snapshot.player2.y = p2.getY();
+    snapshot.player2.heldItemType = ItemType::None;
 
-    if (player2.isHoldingItem())
+    if (p2.isHoldingItem())
     {
         snapshot.player2.heldItemType =
-            player2.getHeldItem()->getType();
+            p2.getHeldItem()->getType();
     }
 
-    // -----------------------------
-    // Stations
-    // -----------------------------
+    snapshot.player2.facing =
+        p2.getFacing();
 
-    for (int i = 0; i < 5; i++)
+    snapshot.player2.currentAction =
+        p2.getCurrentAction();
+
+
+    // ========================================================
+    // Stations
+    // ========================================================
+
+    // Only include stations that currently contain an item.
+    // Empty stations do not need to be repeatedly transmitted,
+    // because their location/type are already defined by the map.
+
+    snapshot.stationCount = 0;
+
+    for (const Station& station : stations)
     {
-        const Station& station = stations[i];
+        if (!station.isOccupied())
+        {
+            continue;
+        }
+
+        if (snapshot.stationCount >= MAX_STATIONS)
+        {
+            break;
+        }
+
+        int i = snapshot.stationCount;
 
         snapshot.stations[i].stationId =
             station.getId();
@@ -530,23 +635,34 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.stations[i].cookingTimeRemaining =
             station.getCookingTimeRemaining();
 
-        if (station.isOccupied())
-        {
-            Item* item = station.getItem();
+        Item* item = station.getItem();
 
+        if (item != nullptr)
+        {
             snapshot.stations[i].itemType =
                 item->getType();
 
             snapshot.stations[i].itemState =
                 item->getState();
         }
+
+        snapshot.stationCount++;
     }
 
-    // -----------------------------
-    // Orders
-    // -----------------------------
 
-    for (int i = 0; i < 2; i++)
+    // ========================================================
+    // Orders
+    // ========================================================
+
+    snapshot.orderCount =
+        static_cast<int>(orders.size());
+
+    if (snapshot.orderCount > MAX_ORDERS)
+    {
+        snapshot.orderCount = MAX_ORDERS;
+    }
+
+    for (int i = 0; i < snapshot.orderCount; i++)
     {
         snapshot.orders[i].orderId =
             orders[i].getId();
@@ -564,11 +680,20 @@ GameSnapshot GameState::getSnapshot() const
             orders[i].isExpired();
     }
 
-    // -----------------------------
+
+    // ========================================================
     // Score
-    // -----------------------------
+    // ========================================================
 
     snapshot.score = score;
 
     return snapshot;
+}
+
+void GameState::updatePlayerActions(float deltaTime)
+{
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        players[i].updateAction(deltaTime);
+    }
 }

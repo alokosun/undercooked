@@ -1,31 +1,39 @@
 #include "Player.h"
 
-Player::Player(int playerId, float startX, float startY)
+Player::Player(int playerId, int startX, int startY)
     : id(playerId),
       x(startX),
       y(startY),
-      heldItem(nullptr)
+      heldItem(nullptr),
+      facing(Direction::Down),
+      currentAction(PlayerAction::Idle),
+      actionTimeRemaining(0.0f)
 {
 }
 
-int Player::getId() const {
+int Player::getId() const
+{
     return id;
 }
 
-float Player::getX() const {
+int Player::getX() const
+{
     return x;
 }
 
-float Player::getY() const {
+int Player::getY() const
+{
     return y;
 }
 
-void Player::setPosition(float newX, float newY) {
+void Player::setPosition(int newX, int newY)
+{
     x = newX;
     y = newY;
 }
 
-void Player::move(float dx, float dy) {
+void Player::move(float dx, float dy)
+{
     x += dx;
     y += dy;
 }
@@ -55,5 +63,48 @@ Item* Player::dropItem()
 {
     Item* item = heldItem;
     heldItem = nullptr;
+
     return item;
+}
+
+Direction Player::getFacing() const
+{
+    return facing;
+}
+
+void Player::setFacing(Direction direction)
+{
+    facing = direction;
+}
+
+PlayerAction Player::getCurrentAction() const
+{
+    return currentAction;
+}
+
+void Player::setCurrentAction(PlayerAction action)
+{
+    currentAction = action;
+}
+
+void Player::startAction(PlayerAction action, float duration)
+{
+    currentAction = action;
+    actionTimeRemaining = duration;
+}
+
+void Player::updateAction(float deltaTime)
+{
+    if (currentAction == PlayerAction::Idle)
+    {
+        return;
+    }
+
+    actionTimeRemaining -= deltaTime;
+
+    if (actionTimeRemaining <= 0.0f)
+    {
+        actionTimeRemaining = 0.0f;
+        currentAction = PlayerAction::Idle;
+    }
 }

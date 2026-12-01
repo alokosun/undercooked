@@ -4,6 +4,7 @@
 
 enum class ItemType
 {
+    None = 0,
     Lettuce,
     Tomato,
     Bun,
