@@ -2,8 +2,10 @@
 #include "GameState.h"
 
 GameState::GameState()
-    : player1(1, 1.0f, 1.0f),
-      player2(2, 8.0f, 6.0f),
+    : players{
+          Player(1, 1.0f, 1.0f),
+          Player(2, 8.0f, 6.0f)
+      },
       score(0)
 {
     stations.emplace_back(1, StationType::IngredientStation, 2, 2);
@@ -16,15 +18,42 @@ GameState::GameState()
     orders.emplace_back(2, RecipeType::Burger, 90);
 }
 
+Player* GameState::getPlayer(int playerId)
+{
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        if (players[i].getId() == playerId)
+        {
+            return &players[i];
+        }
+    }
+
+    return nullptr;
+}
+
+const Player* GameState::getPlayer(int playerId) const
+{
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        if (players[i].getId() == playerId)
+        {
+            return &players[i];
+        }
+    }
+
+    return nullptr;
+}
+
 Player& GameState::getPlayer1()
 {
-    return player1;
+    return players[0];
 }
 
 Player& GameState::getPlayer2()
 {
-    return player2;
+    return players[1];
 }
+
 
 const Map& GameState::getMap() const
 {
@@ -33,17 +62,9 @@ const Map& GameState::getMap() const
 
 bool GameState::movePlayer(int playerId, int dx, int dy)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -56,12 +77,18 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
         return false;
     }
 
-    Player& otherPlayer = (playerId == 1) ? player2 : player1;
-
-    if (newX == static_cast<int>(otherPlayer.getX()) &&
-        newY == static_cast<int>(otherPlayer.getY()))
+    for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        return false;
+        if (players[i].getId() == playerId)
+        {
+            continue;
+        }
+
+        if (static_cast<int>(players[i].getX()) == newX &&
+            static_cast<int>(players[i].getY()) == newY)
+        {
+            return false;
+        }
     }
 
     if (dx > 0)
@@ -174,17 +201,9 @@ bool GameState::finishCookingAtStation(int stationId)
 
 bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -207,17 +226,9 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
 
 bool GameState::pickupFromStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -246,17 +257,9 @@ bool GameState::pickupFromStation(int playerId, int stationId)
 
 bool GameState::dropAtStation(int playerId, int stationId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -291,17 +294,10 @@ bool GameState::dropAtStation(int playerId, int stationId)
 
 bool GameState::plateItem(int playerId, int stationId)
 {
-    Player* player = nullptr;
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    Player* player = getPlayer(playerId);
+
+    if (player == nullptr)
     {
         return false;
     }
@@ -459,17 +455,9 @@ void GameState::updateCookingTimers(int seconds)
 
 bool GameState::handleAction(int playerId, ActionType action, int targetId)
 {
-    Player* player = nullptr;
+    Player* player = getPlayer(playerId);
 
-    if (playerId == 1)
-    {
-        player = &player1;
-    }
-    else if (playerId == 2)
-    {
-        player = &player2;
-    }
-    else
+    if (player == nullptr)
     {
         return false;
     }
@@ -565,40 +553,38 @@ GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
 
-    // -----------------------------
-    // Player 1
-    // -----------------------------
+   const Player& p1 = players[0];
+    const Player& p2 = players[1];
 
-    snapshot.player1.playerId = player1.getId();
-    snapshot.player1.x = player1.getX();
-    snapshot.player1.y = player1.getY();
+    // Player 1
+    snapshot.player1.playerId = p1.getId();
+    snapshot.player1.x = p1.getX();
+    snapshot.player1.y = p1.getY();
     snapshot.player1.heldItemType = ItemType::None;
 
-    if (player1.isHoldingItem())
+    if (p1.isHoldingItem())
     {
         snapshot.player1.heldItemType =
-            player1.getHeldItem()->getType();
+            p1.getHeldItem()->getType();
     }
 
-    snapshot.player1.facing = player1.getFacing();
-    snapshot.player1.currentAction = player1.getCurrentAction();
-    // -----------------------------
-    // Player 2
-    // -----------------------------
+    snapshot.player1.facing = p1.getFacing();
+    snapshot.player1.currentAction = p1.getCurrentAction();
 
-    snapshot.player2.playerId = player2.getId();
-    snapshot.player2.x = player2.getX();
-    snapshot.player2.y = player2.getY();
+    // Player 2
+    snapshot.player2.playerId = p2.getId();
+    snapshot.player2.x = p2.getX();
+    snapshot.player2.y = p2.getY();
     snapshot.player2.heldItemType = ItemType::None;
 
-    if (player2.isHoldingItem())
+    if (p2.isHoldingItem())
     {
         snapshot.player2.heldItemType =
-            player2.getHeldItem()->getType();
+            p2.getHeldItem()->getType();
     }
 
-    snapshot.player2.facing = player2.getFacing();
-    snapshot.player2.currentAction = player2.getCurrentAction();
+    snapshot.player2.facing = p2.getFacing();
+    snapshot.player2.currentAction = p2.getCurrentAction();
     // -----------------------------
     // Stations
     // -----------------------------
@@ -661,6 +647,8 @@ GameSnapshot GameState::getSnapshot() const
 
 void GameState::updatePlayerActions(float deltaTime)
 {
-    player1.updateAction(deltaTime);
-    player2.updateAction(deltaTime);
+    for (int i = 0; i < MAX_PLAYERS; i++)
+    {
+        players[i].updateAction(deltaTime);
+    }
 }
