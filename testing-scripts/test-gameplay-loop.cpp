@@ -762,6 +762,117 @@ void testBurger(int& passed, int& failed)
     );
 }
 
+void testIngredientStation(int& passed, int& failed)
+{
+    std::cout
+        << "\n==============================\n"
+        << "INGREDIENT STATION TEST\n"
+        << "==============================\n";
+
+    GameState game;
+    Player& player = game.getPlayer1();
+
+    // Ingredient station is at (2,2),
+    // so stand at (2,1).
+    player.setPosition(2.0f, 1.0f);
+
+    check(
+        game.takeIngredient(
+            1,
+            1,
+            ItemType::Lettuce
+        ),
+        "Take lettuce from ingredient station",
+        passed,
+        failed
+    );
+
+    check(
+        player.isHoldingItem(),
+        "Player is holding spawned ingredient",
+        passed,
+        failed
+    );
+
+    check(
+        player.getHeldItem()->getType() ==
+            ItemType::Lettuce,
+        "Spawned ingredient is lettuce",
+        passed,
+        failed
+    );
+
+    check(
+        !game.takeIngredient(
+            1,
+            1,
+            ItemType::Tomato
+        ),
+        "Cannot take another ingredient while holding one",
+        passed,
+        failed
+    );
+
+    player.dropItem();
+
+    check(
+        game.takeIngredient(
+            1,
+            1,
+            ItemType::Tomato
+        ),
+        "Take tomato from ingredient station",
+        passed,
+        failed
+    );
+
+    check(
+        player.getHeldItem()->getType() ==
+            ItemType::Tomato,
+        "Spawned ingredient is tomato",
+        passed,
+        failed
+    );
+
+    player.dropItem();
+
+    check(
+        game.takeIngredient(
+            1,
+            1,
+            ItemType::Bun
+        ),
+        "Take bun from ingredient station",
+        passed,
+        failed
+    );
+
+    player.dropItem();
+
+    check(
+        game.takeIngredient(
+            1,
+            1,
+            ItemType::Patty
+        ),
+        "Take patty from ingredient station",
+        passed,
+        failed
+    );
+
+    player.dropItem();
+
+    check(
+        !game.takeIngredient(
+            1,
+            1,
+            ItemType::Plate
+        ),
+        "Ingredient station rejects plate",
+        passed,
+        failed
+    );
+}
 
 // ============================================================
 // MAIN
@@ -772,6 +883,10 @@ int main()
     int passed = 0;
     int failed = 0;
 
+    testIngredientStation(
+        passed,
+        failed
+    );
 
     testSalad(
         passed,

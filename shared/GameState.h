@@ -3,6 +3,7 @@
 #include "Order.h"
 
 #include <vector>
+#include <memory>
 
 #include "Map.h"
 #include "Player.h"
@@ -34,8 +35,10 @@ private:
     const Player* getPlayer(int playerId) const;
 
     std::vector<Station> stations;
-
     std::vector<Order> orders;
+
+    std::vector<std::unique_ptr<Item>> items;
+    int nextItemId;
 
     int score;
 
@@ -82,6 +85,8 @@ public:
     GameSnapshot getSnapshot() const;
 
     void updatePlayerActions(float deltaTime);
+
+    bool takeIngredient(int playerId, int stationId, ItemType type);
 };
 
 #endif

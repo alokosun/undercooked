@@ -6,6 +6,7 @@ GameState::GameState()
           Player(1, 1, 1),
           Player(2, 8, 6)
       },
+      nextItemId(1),
       score(0)
 {
     stations.emplace_back(1, StationType::IngredientStation, 2, 2);
@@ -219,6 +220,68 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
     int dy = std::abs(playerY - station->getY());
 
     return (dx + dy) == 1;
+}
+
+bool GameState::takeIngredient(
+    int playerId,
+    int stationId,
+    ItemType type
+)
+{
+    Player* player = getPlayer(playerId);
+
+    if (player == nullptr)
+    {
+        return false;
+    }
+
+    if (player->isHoldingItem())
+    {
+        return false;
+    }
+
+    Station* station = getStation(stationId);
+
+    if (station == nullptr)
+    {
+        return false;
+    }
+
+    if (station->getType() != StationType::IngredientStation)
+    {
+        return false;
+    }
+
+    if (!isPlayerAdjacentToStation(playerId, stationId))
+    {
+        return false;
+    }
+
+    if (type == ItemType::None ||
+        type == ItemType::Plate)
+    {
+        return false;
+    }
+
+    auto newItem =
+        std::make_unique<Item>(
+            nextItemId++,
+            type
+        );
+
+    Item* itemPtr =
+        newItem.get();
+
+    if (!player->pickUpItem(itemPtr))
+    {
+        return false;
+    }
+
+    items.push_back(
+        std::move(newItem)
+    );
+
+    return true;
 }
 
 bool GameState::pickupFromStation(int playerId, int stationId)
