@@ -38,8 +38,8 @@ struct OrderSnapshot
 
 struct GameSnapshot
 {
-    PlayerSnapshot player1;
-    PlayerSnapshot player2;
+    PlayerSnapshot players[MAX_PLAYERS];
+    int playerCount = 0;
 
     StationSnapshot stations[MAX_STATIONS];
     int stationCount = 0;

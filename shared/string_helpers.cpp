@@ -144,11 +144,13 @@ std::string to_string(const OrderSnapshot& s)
 
 std::string to_string(const GameSnapshot& s)
 {
-    std::string str =
-        to_string(s.player1) +
-        "\n" +
-        to_string(s.player2) +
-        "\n";
+    std::string str = "";
+    for (int i = 0;
+        i < s.playerCount;
+        i++)
+    {
+        str += to_string(s.players[i]) + "\n";
+    }
 
     for (int i = 0;
          i < s.stationCount && i < MAX_STATIONS;

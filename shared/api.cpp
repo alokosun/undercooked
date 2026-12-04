@@ -379,6 +379,36 @@ uint8_t player_action_to_flags(PlayerAction action)
     }
 }
 
+void flags_to_player_action(PlayerSnapshot& snapshot, uint8_t flags) {
+    if (flags & kFlagChopping)
+    {
+        snapshot.currentAction = PlayerAction::Chopping;
+    }
+    else if (flags & kFlagCooking)
+    {
+        snapshot.currentAction = PlayerAction::Cooking;
+    }
+    else if (flags & kFlagPlating)
+    {
+        snapshot.currentAction = PlayerAction::Plating;
+    }
+    else if (flags & kFlagServing)
+    {
+        snapshot.currentAction = PlayerAction::Serving;
+    }
+    else if (flags & kFlagPickup)
+    {
+        snapshot.currentAction = PlayerAction::PickingUp;
+    }
+    else if (flags & kFlagDrop)
+    {
+        snapshot.currentAction = PlayerAction::Dropping;
+    }
+    else
+    {
+        snapshot.currentAction = PlayerAction::Idle;
+    }
+}
 
 // ============================================================
 // PLAYER SNAPSHOT to/from protocol
@@ -416,34 +446,7 @@ PlayerSnapshot from_protocol(const UDP_PlayerSnapshot& su)
     snapshot.facing =
         static_cast<Direction>(su.facing);
 
-    if (su.flags & kFlagChopping)
-    {
-        snapshot.currentAction = PlayerAction::Chopping;
-    }
-    else if (su.flags & kFlagCooking)
-    {
-        snapshot.currentAction = PlayerAction::Cooking;
-    }
-    else if (su.flags & kFlagPlating)
-    {
-        snapshot.currentAction = PlayerAction::Plating;
-    }
-    else if (su.flags & kFlagServing)
-    {
-        snapshot.currentAction = PlayerAction::Serving;
-    }
-    else if (su.flags & kFlagPickup)
-    {
-        snapshot.currentAction = PlayerAction::PickingUp;
-    }
-    else if (su.flags & kFlagDrop)
-    {
-        snapshot.currentAction = PlayerAction::Dropping;
-    }
-    else
-    {
-        snapshot.currentAction = PlayerAction::Idle;
-    }
+    flags_to_player_action(snapshot, su.flags);
 
     return snapshot;
 }
@@ -461,10 +464,14 @@ UDP_Snapshot to_protocol(const GameSnapshot& s)
     // Players
     // -----------------------------
 
-    s_out.players[0] = to_protocol(s.player1);
-    s_out.players[1] = to_protocol(s.player2);
+    for (int i = 0;
+        i < s.playerCount && i < MAX_PLAYERS;
+        i++) 
+    {
+        s_out.players[i] = to_protocol(s.players[i]);
+    }
 
-    s_out.num_players = MAX_PLAYERS;
+    s_out.num_players = s.playerCount;
 
 
     // -----------------------------
@@ -523,9 +530,9 @@ GameSnapshot from_protocol(const UDP_Snapshot& su)
     // Players
     // -----------------------------
 
-    s.player1 = from_protocol(su.players[0]);
-    s.player2 = from_protocol(su.players[1]);
-
+    for (int i = 0; i < su.num_players; i++) {
+        s.players[i] = from_protocol(su.players[i]);
+    }
 
     // -----------------------------
     // Stations

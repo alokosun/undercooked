@@ -6,6 +6,7 @@ GameState::GameState()
           Player(1, 1, 1),
           Player(2, 8, 6)
       },
+      nextItemId(1),
       score(0)
 {
     stations.emplace_back(1, StationType::IngredientStation, 2, 2);
@@ -219,6 +220,68 @@ bool GameState::isPlayerAdjacentToStation(int playerId, int stationId)
     int dy = std::abs(playerY - station->getY());
 
     return (dx + dy) == 1;
+}
+
+bool GameState::takeIngredient(
+    int playerId,
+    int stationId,
+    ItemType type
+)
+{
+    Player* player = getPlayer(playerId);
+
+    if (player == nullptr)
+    {
+        return false;
+    }
+
+    if (player->isHoldingItem())
+    {
+        return false;
+    }
+
+    Station* station = getStation(stationId);
+
+    if (station == nullptr)
+    {
+        return false;
+    }
+
+    if (station->getType() != StationType::IngredientStation)
+    {
+        return false;
+    }
+
+    if (!isPlayerAdjacentToStation(playerId, stationId))
+    {
+        return false;
+    }
+
+    if (type == ItemType::None ||
+        type == ItemType::Plate)
+    {
+        return false;
+    }
+
+    auto newItem =
+        std::make_unique<Item>(
+            nextItemId++,
+            type
+        );
+
+    Item* itemPtr =
+        newItem.get();
+
+    if (!player->pickUpItem(itemPtr))
+    {
+        return false;
+    }
+
+    items.push_back(
+        std::move(newItem)
+    );
+
+    return true;
 }
 
 bool GameState::pickupFromStation(int playerId, int stationId)
@@ -549,57 +612,43 @@ bool GameState::handleAction(int playerId, ActionType action, int targetId)
 GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
-
+    
     // ========================================================
     // Players
     // ========================================================
-
-    const Player& p1 = players[0];
-    const Player& p2 = players[1];
-
-
-    // -----------------------------
-    // Player 1
-    // -----------------------------
-
-    snapshot.player1.playerId = p1.getId();
-    snapshot.player1.x = p1.getX();
-    snapshot.player1.y = p1.getY();
-    snapshot.player1.heldItemType = ItemType::None;
-
-    if (p1.isHoldingItem())
+    
+    snapshot.playerCount = 0;
+    
+    for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        snapshot.player1.heldItemType =
-            p1.getHeldItem()->getType();
+        const Player& player = players[i];
+
+        snapshot.players[i].playerId =
+            player.getId();
+
+        snapshot.players[i].x =
+            player.getX();
+
+        snapshot.players[i].y =
+            player.getY();
+
+        snapshot.players[i].heldItemType =
+            ItemType::None;
+
+        if (player.isHoldingItem())
+        {
+            snapshot.players[i].heldItemType =
+                player.getHeldItem()->getType();
+        }
+
+        snapshot.players[i].facing =
+            player.getFacing();
+
+        snapshot.players[i].currentAction =
+            player.getCurrentAction();
+
+        snapshot.playerCount++;
     }
-
-    snapshot.player1.facing =
-        p1.getFacing();
-
-    snapshot.player1.currentAction =
-        p1.getCurrentAction();
-
-
-    // -----------------------------
-    // Player 2
-    // -----------------------------
-
-    snapshot.player2.playerId = p2.getId();
-    snapshot.player2.x = p2.getX();
-    snapshot.player2.y = p2.getY();
-    snapshot.player2.heldItemType = ItemType::None;
-
-    if (p2.isHoldingItem())
-    {
-        snapshot.player2.heldItemType =
-            p2.getHeldItem()->getType();
-    }
-
-    snapshot.player2.facing =
-        p2.getFacing();
-
-    snapshot.player2.currentAction =
-        p2.getCurrentAction();
 
 
     // ========================================================

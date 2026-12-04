@@ -69,6 +69,9 @@ OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
 UDP_StationSnapshot to_protocol(const StationSnapshot& s);
 StationSnapshot from_protocol(const UDP_StationSnapshot& su);
 
+uint8_t player_action_to_flags(PlayerAction action);
+void flags_to_player_action(PlayerSnapshot& snapshot, uint8_t flags);
+
 UDP_PlayerSnapshot to_protocol(const PlayerSnapshot& s);
 PlayerSnapshot from_protocol (const UDP_PlayerSnapshot& su);
 
