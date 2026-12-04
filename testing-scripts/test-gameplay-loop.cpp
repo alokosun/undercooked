@@ -61,16 +61,6 @@ void testSalad(int& passed, int& failed)
         game.getPlayer1();
 
 
-    Item lettuce(
-        100,
-        ItemType::Lettuce
-    );
-
-    Item tomato(
-        101,
-        ItemType::Tomato
-    );
-
     Item plate(
         102,
         ItemType::Plate
