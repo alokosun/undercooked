@@ -144,7 +144,7 @@ int poll_sockets(PollItem* items, size_t count, int timeout_ms) {
     bool any = false;
 
     //iterate through sockets
-    for (int i = 0; i < count; ++i) {
+    for (unsigned int i = 0; i < count; ++i) {
         PollItem& it = items[i];
         it.can_read = it.can_write = it.error = false; //reset output flags
         if (!valid_socket(it.socket)) continue; //skip invalid sockets
@@ -195,7 +195,7 @@ int poll_sockets(PollItem* items, size_t count, int timeout_ms) {
 
     //iterate through sockets and count ready sockets
     int ready = 0;
-    for (int i = 0; i < count; ++i) {
+    for (unsigned int i = 0; i < count; ++i) {
         PollItem& it = items[i];
         if (!valid_socket(it.socket)) continue;
         #ifndef _WIN32 //Linux check for size pt 2

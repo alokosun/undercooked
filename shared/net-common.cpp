@@ -12,7 +12,7 @@ bool build_frame(uint8_t type, const uint8_t* data, size_t len, std::vector<uint
   out[0] = uint8_t(packet_len >> 8);
   out[1] = uint8_t(packet_len);
   out[2] = type;
-  for (int i = 3; i < out.size(); i++) {
+  for (unsigned int i = 3; i < out.size(); i++) {
     out[i] = data[i-3];
   }
   return true;
@@ -25,7 +25,7 @@ void FrameAccumulator::append(const uint8_t* data, size_t len) {
     failed = true;
     return;
   }
-  for (int i = 0; i < len; i++) {
+  for (unsigned int i = 0; i < len; i++) {
     buffer.push_back(data[i]);
   }
   return;
@@ -38,7 +38,7 @@ Status FrameAccumulator::next(Frame& out) {
 
   if (buffer.size() < 3) return Status::NeedMore;
   
-  int length = (size_t(buffer[0]) << 8) | buffer[1];
+  unsigned int length = (size_t(buffer[0]) << 8) | buffer[1];
   if (length == 0 || length > MAX_TCP_SIZE) return Status::Error;
   if (buffer.size() < length + 2) return Status::NeedMore;
 

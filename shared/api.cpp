@@ -65,7 +65,7 @@ void Network_API::update(std::vector<int>& clients_with_messages) {
         items.push_back(p);
         
     } else { //host listens to all clients
-        for (int i = 0; i < clients.size(); i++) {
+        for (unsigned int i = 0; i < clients.size(); i++) {
             if (!valid_socket(clients[i].socket)) continue;
             PollItem p {};
             p.socket = clients[i].socket;
@@ -76,7 +76,7 @@ void Network_API::update(std::vector<int>& clients_with_messages) {
         }
     }
 
-    int happy_sockets = poll_sockets(items.data(), items.size(), 100);
+    poll_sockets(items.data(), items.size(), 100);
     //handle sockets
     if (!host) { //client
         PollItem& p = items[0];
@@ -91,7 +91,7 @@ void Network_API::update(std::vector<int>& clients_with_messages) {
         items.push_back(p);
 
     } else { //host
-        for (int i = 0; i < items.size(); i++) {
+        for (unsigned int i = 0; i < items.size(); i++) {
             if (!valid_socket(clients[i].socket)) continue;
             PollItem& p = items[i];
             short index = p.index;
@@ -107,7 +107,7 @@ void Network_API::update(std::vector<int>& clients_with_messages) {
         }
 
         //remove invalid sockets
-        int i = 0;
+        unsigned int i = 0;
         while (i < clients.size()) {
             if (!valid_socket(clients[i].socket)) {
                 std::cout << "Removing client at address " << clients[i].address.to_string() << std::endl;
@@ -209,7 +209,7 @@ bool Network_API::send_PingReturn(short client_id) {
 void Network_API::close() {
     close_socket(TCP.socket);
     close_socket(UDP.socket);
-    for (int i = 0; i < clients.size(); i++) {
+    for (unsigned int i = 0; i < clients.size(); i++) {
         close_socket(clients[i].socket);
     }
     platform_shutdown();
@@ -268,7 +268,7 @@ bool Network_API::TCP_queue(TcpType type, const uint8_t* buffer, size_t len, sho
 
 short Network_API::find_client(short client_id) {
     if (client_id == INVALID_ID) return -1;
-    for (int i = 0; i < clients.size(); i++) {
+    for (unsigned int i = 0; i < clients.size(); i++) {
         if (clients[i].ID == client_id) {
             return i;
         }
@@ -277,6 +277,7 @@ short Network_API::find_client(short client_id) {
     return -1;
 }
 
+/*
 uint8_t* broadcast_snapshot(const OrderSnapshot& s) {
     size_t capacity = MAX_PACKET_SIZE;
     uint8_t buffer[capacity];
@@ -290,6 +291,7 @@ uint8_t* broadcast_snapshot(const OrderSnapshot& s) {
 
     delete[] buffer;
 }
+*/
 
 // ============================================================
 // ORDER SNAPSHOT to/from protocol

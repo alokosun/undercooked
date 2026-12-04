@@ -27,7 +27,7 @@ class FrameAccumulator {
     void append(const uint8_t* data, size_t len); //adds newly received TCP bytes to internal buffer
     Status next(Frame& out); //extracts the next complete message from accumulated data
     void reset(); //clears accumulated data and error state
-    const bool has_failed() {return failed;}
+    bool has_failed() const {return failed;}
   private:
     std::vector<uint8_t> buffer;
     bool failed = false;
@@ -39,7 +39,7 @@ class SendQueue {
     bool enqueue(const uint8_t* data, size_t len); //adds outgoing TCP data to a queue, stores messages that have not yet been completely sent
     IoResult flush(Socket& s); //attempts to send queued data and tracks how much has been transmitted
     void reset(); //resets SendQueue
-    const bool empty() {return (buffer.size() == 0);}
+    bool empty() const {return (buffer.size() == 0);}
   private:
     std::vector<uint8_t> buffer;
 };

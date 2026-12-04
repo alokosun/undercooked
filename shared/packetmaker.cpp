@@ -12,7 +12,7 @@ void decode(Buffer_Reader& r, TCP_Ping& p) {
 void encode(Buffer_Writer& w, const TCP_PingReturn& p) {
     w.u32(p.nonce);
 }
-void decode(Buffer_Reader& r, TCP_PingReturn p) {
+void decode(Buffer_Reader& r, TCP_PingReturn& p) {
     p.nonce = r.u32();
 }
 

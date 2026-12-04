@@ -29,7 +29,13 @@
   const Socket BAD_SOCKET = -1;
 #endif
 
-inline bool valid_socket(Socket s) {return s >= 0;};
+inline bool valid_socket(Socket s) {
+  #ifdef _WIN32 //windows
+    return (s != INVALID_SOCKET);
+  #else //linux
+    return s >= 0;
+  #endif
+};
 
 enum class Result { Ok, WouldBlock, Closed, Reset, Ignorable, Fatal };
 

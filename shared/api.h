@@ -30,7 +30,7 @@ class Network_API {
     public:
         Network_API(bool host);
         void update(std::vector<int>& clients);
-        const bool is_valid() {return valid;}
+        bool is_valid() const {return valid;}
 
         short TCP_connect_with_client(); //connects to client. Returns client ID.
         bool TCP_connect_to_server(const std::string& hostname);
@@ -61,7 +61,7 @@ class Network_API {
         short find_client(short client_id); //returns index of client
 };
 
-uint8_t* broadcast_snapshot(const OrderSnapshot& s);
+//uint8_t* broadcast_snapshot(const OrderSnapshot& s);
 
 UDP_OrderSnapshot to_protocol (const OrderSnapshot& s);
 OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
