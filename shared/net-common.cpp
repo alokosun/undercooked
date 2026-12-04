@@ -1,11 +1,8 @@
 #include "net-common.h"
+#include "Settings.h"
 
 #include <vector>
 #include <iostream>
-
-int MAX_TCP_SIZE = 200;
-int MAX_ACCUMULATOR_BUFFER = 3*MAX_TCP_SIZE;
-int MAX_QUEUE_BYTES = 3*MAX_TCP_SIZE;
 
 //builds TCP frame. Order is... 2 length bytes (incl type), type byte, and data
 bool build_frame(uint8_t type, const uint8_t* data, size_t len, std::vector<uint8_t>& out) {

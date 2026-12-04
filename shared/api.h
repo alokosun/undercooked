@@ -11,8 +11,7 @@
 #include "serialization.h"
 #include "net-common.h"
 #include "net-platform.h"
-
-const int MAX_PACKET_SIZE = 100;
+#include "Settings.h"
 
 struct Connection {
     short ID;

@@ -8,8 +8,7 @@
 #include <cstddef>
 #include <chrono>
 
-static uint16_t TCP_PORT = 8005;
-static uint16_t UDP_PORT = 8006;
+#include "Settings.h" //for TCP and UDP ports
 
 #ifdef _WIN32 //windows
   #include <winsock2.h>
