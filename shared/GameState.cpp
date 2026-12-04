@@ -612,57 +612,39 @@ bool GameState::handleAction(int playerId, ActionType action, int targetId)
 GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
-
+    
     // ========================================================
     // Players
     // ========================================================
 
-    const Player& p1 = players[0];
-    const Player& p2 = players[1];
-
-
-    // -----------------------------
-    // Player 1
-    // -----------------------------
-
-    snapshot.player1.playerId = p1.getId();
-    snapshot.player1.x = p1.getX();
-    snapshot.player1.y = p1.getY();
-    snapshot.player1.heldItemType = ItemType::None;
-
-    if (p1.isHoldingItem())
+    for (int i = 0; i < MAX_PLAYERS; i++)
     {
-        snapshot.player1.heldItemType =
-            p1.getHeldItem()->getType();
+        const Player& player = players[i];
+
+        snapshot.players[i].playerId =
+            player.getId();
+
+        snapshot.players[i].x =
+            player.getX();
+
+        snapshot.players[i].y =
+            player.getY();
+
+        snapshot.players[i].heldItemType =
+            ItemType::None;
+
+        if (player.isHoldingItem())
+        {
+            snapshot.players[i].heldItemType =
+                player.getHeldItem()->getType();
+        }
+
+        snapshot.players[i].facing =
+            player.getFacing();
+
+        snapshot.players[i].currentAction =
+            player.getCurrentAction();
     }
-
-    snapshot.player1.facing =
-        p1.getFacing();
-
-    snapshot.player1.currentAction =
-        p1.getCurrentAction();
-
-
-    // -----------------------------
-    // Player 2
-    // -----------------------------
-
-    snapshot.player2.playerId = p2.getId();
-    snapshot.player2.x = p2.getX();
-    snapshot.player2.y = p2.getY();
-    snapshot.player2.heldItemType = ItemType::None;
-
-    if (p2.isHoldingItem())
-    {
-        snapshot.player2.heldItemType =
-            p2.getHeldItem()->getType();
-    }
-
-    snapshot.player2.facing =
-        p2.getFacing();
-
-    snapshot.player2.currentAction =
-        p2.getCurrentAction();
 
 
     // ========================================================
