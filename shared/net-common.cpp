@@ -5,6 +5,7 @@
 
 int MAX_TCP_SIZE = 200;
 int MAX_ACCUMULATOR_BUFFER = 3*MAX_TCP_SIZE;
+int MAX_QUEUE_BYTES = 3*MAX_TCP_SIZE;
 
 //builds TCP frame. Order is... 2 length bytes (incl type), type byte, and data
 bool build_frame(uint8_t type, const uint8_t* data, size_t len, std::vector<uint8_t>& out) {
@@ -35,7 +36,8 @@ void FrameAccumulator::append(const uint8_t* data, size_t len) {
 
 //Extracts next complete message from accumulated data
 Status FrameAccumulator::next(Frame& out) {
-  if (failed || buffer.size() == 0) return Status::Error;
+  if (failed) return Status::Error;
+  if (buffer.size() == 0) return Status::NoData;
 
   if (buffer.size() < 3) return Status::NeedMore;
   
@@ -59,11 +61,35 @@ void FrameAccumulator::reset() {
 }
 
 bool SendQueue::enqueue(const uint8_t* data, size_t len) {
-  return false;
+  if (buffer.size() + len > MAX_QUEUE_BYTES) {
+    return false;
+  }
+
+  buffer.insert(buffer.end(), data, data + len);
+  return true;
 }
 
 IoResult SendQueue::flush(Socket& s) {
-  return IoResult {};
+  IoResult out;
+  out.result = Result::Ok;
+  while (buffer.size() > 0) {
+    IoResult result = tcp_send(s, buffer.data(), buffer.size());
+    if (result.result == Result::Ok) {
+      out.bytes = result.bytes;
+      //remove bytes sent successfully
+      buffer.erase(buffer.begin(), buffer.begin() + result.bytes);
+    } else if (result.result == Result::WouldBlock) {
+      break; //socket buffer full. Try again later
+    } else { //closed, reset, or fatal
+      return result;
+    }
+  }
+
+  return out;
+}
+
+void SendQueue::reset() {
+  buffer.clear();
 }
 
 const char* to_string(UdpCheck c) {

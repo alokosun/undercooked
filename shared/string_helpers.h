@@ -4,7 +4,7 @@
 #include <string>
 
 #include "Item.h"
-#include "GameState.h"
+#include "net-common.h"
 
 /*
 Mildly batshit number of to_string functions. For debugging usage.
@@ -17,8 +17,6 @@ std::string to_string(const PlayerSnapshot& s);
 std::string to_string(const StationSnapshot& s);
 std::string to_string(const OrderSnapshot& s);
 std::string to_string(const GameSnapshot& s);
-
-
-
+std::string to_string(const Status& s);
 
 #endif

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include "string_helpers.h"
 
 Network_API::Network_API(bool host_) {
     platform_init();
@@ -10,19 +11,36 @@ Network_API::Network_API(bool host_) {
     host = host_;
 
     //TCP socket creation
-    TCP = tcp_create();
-    if (!valid_socket(TCP)) {
+    TCP.ID = TCP_ID;
+    TCP.socket = tcp_create();
+    std::cout << "TCP Socket: " << std::to_string(TCP.socket) << std::endl;
+    if (!valid_socket(TCP.socket)) {
         std::cerr << "TCP creation failed \n";
         close();
         return;
     }
 
-    //bind TCP socket
     if (host) {
-        if (!bind_port(TCP, TCP_PORT)) {
+        //bind TCP socket
+        if (!bind_port(TCP.socket, TCP_PORT)) {
             std::cerr << "Bind failed\n";
-            close_socket(TCP);
+            close_socket(TCP.socket);
             platform_shutdown();
+            close();
+            return;
+        }
+
+        //listen for clients
+        if (!listen_on(TCP.socket, 5)) {
+            std::cerr << "Listen failed\n";
+            close_socket(TCP.socket);
+            close();
+            return;
+        }
+
+        //set to nonblocking socket
+        if (!set_nonblocking(TCP.socket)) {
+            std::cerr << "Setting socket nonblocking failed\n";
             close();
             return;
         }
@@ -32,44 +50,113 @@ Network_API::Network_API(bool host_) {
 
     //TODO: bind UDP socket
 
+    valid = true;
+
 }
 
-bool Network_API::TCP_connect_with_client() {
-    if (!listen_on(TCP, 5)) {
-        std::cerr << "Listen failed\n";
-        close_socket(TCP);
-        close();
-        return false;
+void Network_API::update(std::vector<int>& clients_with_messages) {
+    //poll items and ensure things are readable and writable
+    std::vector<PollItem> items;
+    if (!host) { //client only listens via TCP
+        PollItem p {};
+        p.socket = TCP.socket;
+        p.want_read = true;
+        if (!TCP.queue.empty()) p.want_write = true;
+        items.push_back(p);
+        
+    } else { //host listens to all clients
+        for (int i = 0; i < clients.size(); i++) {
+            if (!valid_socket(clients[i].socket)) continue;
+            PollItem p {};
+            p.socket = clients[i].socket;
+            p.want_read = true;
+            if (!clients[i].queue.empty()) p.want_write = true;
+            p.index = i;
+            items.push_back(p);
+        }
     }
 
-    std::cout << "Waiting for client...\n";
+    int happy_sockets = poll_sockets(items.data(), items.size(), 100);
+    //handle sockets
+    if (!host) { //client
+        PollItem& p = items[0];
+        if (p.error) {
+            std::cout << "Error with server socket. Could not read" << std::endl;
+            return;
+        }
+        if (p.can_read) receive_TCP_stream(TCP);
 
+        if (p.can_write) flush_TCP_queue(TCP);
+
+        items.push_back(p);
+
+    } else { //host
+        for (int i = 0; i < items.size(); i++) {
+            if (!valid_socket(clients[i].socket)) continue;
+            PollItem& p = items[i];
+            short index = p.index;
+            if (p.error) {
+                std::cout << "Error with socked tied to address " << clients[i].address.to_string() << std::endl;
+                continue;
+            }
+
+            if (p.can_read) if (receive_TCP_stream(clients[index]) > 0) 
+                clients_with_messages.push_back(clients[index].ID); 
+
+            if (p.can_write) flush_TCP_queue(clients[index]);
+        }
+
+        //remove invalid sockets
+        int i = 0;
+        while (i < clients.size()) {
+            if (!valid_socket(clients[i].socket)) {
+                std::cout << "Removing client at address " << clients[i].address.to_string() << std::endl;
+                clients.erase(clients.begin() + i);
+                continue;
+            }
+            i++;
+        }
+    }
+
+}
+
+short Network_API::TCP_connect_with_client() {
+    if (!host) return false;
+
+    Connection con {};
     Result result;
-    Address peer;
-
-    Socket client = accept_client(TCP, &peer, &result);
-
-    if (!valid_socket(client)) {
-        std::cerr << "Accept failed\n";
-        close_socket(TCP);
-        close();
-        return false;
+    con.socket = accept_client(TCP.socket, &con.address, &result);
+    if (result == Result::WouldBlock) return INVALID_ID;
+    if (!valid_socket(con.socket)) {
+        std::cerr << "Accept client failed\n";
+        close_socket(con.socket);
+        return INVALID_ID;
     }
 
-    clients.push_back(client);
+    //set nonblocking socket
+    if (!set_nonblocking(con.socket)) {
+        std::cerr << "Setting socket nonblocking failed" << std::endl;
+        close_socket(con.socket);
+        return INVALID_ID;
+    }
 
-    std::cout << "Connected to " << peer.to_string() << "\n";
-    return true;
+    con.ID = clients.size();
+    clients.push_back(con);
+
+    std::cout << "Connected to " << con.address.to_string() << "\n";
+    return con.ID;
 }
 
 bool Network_API::TCP_connect_to_server(const std::string& hostname) {
+    if (host) return false;
+
     if (!resolve(hostname, TCP_PORT, server)) {
         std::cerr << "Resolving hostname failed" << std::endl;
         return false;
     }
-    std::cout << "Resolved: " << server.to_string() << "\n";
+    std::cout << "Resolved hostname to: " << server.to_string() << "\n";
 
-    IoResult connection = connect_to(TCP, server);
+    IoResult connection = connect_to(TCP.socket, server);
 
     if (connection.result != Result::Ok) {
         std::cerr << "Connect failed: "
@@ -81,85 +168,113 @@ bool Network_API::TCP_connect_to_server(const std::string& hostname) {
     return true;
 }
 
-//Adds TCP bit stream to FrameAccumulator
-bool Network_API::receive_TCP_stream() {
-    // Receive raw TCP information
-    uint8_t buffer[MAX_PACKET_SIZE];
-    IoResult received;
-    if (host) received = tcp_recv(clients[0], buffer, sizeof(buffer) - 1);
-    else received = tcp_recv(TCP, buffer, sizeof(buffer) - 1);
-
-    if (received.result != Result::Ok || received.bytes < 0) {
-        std::cerr << "Receive of bit stream failed" << std::endl;
-        return false;
+bool Network_API::next_TCP_message(Frame& F, short client_id) {
+    Status s;
+    if (!host) { //client only sends to host
+        s = TCP.frames.next(F);
+    } else { //iterate through clients
+        short index = find_client(client_id);
+        if (index < 0) return false;
+        s = clients[index].frames.next(F);
     }
-    //send to FrameAccumulator and get next frame.
-    frames.append(buffer, received.bytes);
-
-    //huzzah success
-    return true;
-}
-
-static std::string to_string(const Status& s) {
-    switch(s) {
-        case Status::Frame:
-            return "Frame";
-        case Status::NeedMore:
-            return "NeedMore";
-        case Status::Error:
-            return "Error";
-    }
-}
-
-bool Network_API::next_TCP_message(Frame& F) {
-    Status s = frames.next(F);
-    //std::cout << "Frame status " << to_string(s) << std::endl;
     
     //make sure entire frame is extracted
     if (s != Status::Frame) {
         if (s == Status::NeedMore) std::cerr << "TCP packet not received in its entirety" << std::endl;
-        else std::cerr << "Error occurred when extracting frame" << std::endl;
+        else if (s != Status::NoData) std::cerr << "Error occurred when extracting frame: " << to_string(s) << std::endl;
         return false;
     }
 
     return true;
 }
 
-bool Network_API::send_Ping() {
+bool Network_API::send_Ping(short client_id) {
     size_t packet_size = 10;
     uint8_t buffer[packet_size];
     Buffer_Writer W = Buffer_Writer(buffer, packet_size);
     TCP_Ping p {};
     encode(W, p);
-    return TCP_send(TcpType::Ping, buffer, W);
+    return TCP_queue(TcpType::Ping, buffer, W.size(), client_id);
 }
 
-bool Network_API::send_PingReturn() {
+bool Network_API::send_PingReturn(short client_id) {
     size_t packet_size = 10;
     uint8_t buffer[packet_size];
     Buffer_Writer W = Buffer_Writer(buffer, packet_size);
     TCP_PingReturn p {};
     encode(W, p);
-    return TCP_send(TcpType::PingReturn, buffer, W);
+    return TCP_queue(TcpType::PingReturn, buffer, W.size(), client_id);
 }
 
 void Network_API::close() {
-    close_socket(TCP);
-    close_socket(UDP);
+    close_socket(TCP.socket);
+    close_socket(UDP.socket);
+    for (int i = 0; i < clients.size(); i++) {
+        close_socket(clients[i].socket);
+    }
     platform_shutdown();
+    valid = false;
 }
 
-bool Network_API::TCP_send(TcpType type, const uint8_t* buffer, const Buffer_Writer& W) {
+//Adds TCP bit stream to FrameAccumulator
+int Network_API::receive_TCP_stream(Connection& con) {
+    // Receive raw TCP information
+    uint8_t buffer[MAX_PACKET_SIZE];
+    IoResult received;
+
+    received = tcp_recv(con.socket, buffer, sizeof(buffer) - 1);
+    if (received.result == Result::WouldBlock) return 0;
+    if (received.result != Result::Ok || received.bytes < 0) {
+        std::cerr << "Client disconnected or socket failed at address " << con.address.to_string() << std::endl;
+        con.socket = Socket(-1);
+        return -1;
+    }
+    std::cout << "Received " << received.bytes << " bytes from address " << con.address.to_string() << std::endl;
+
+    con.frames.append(buffer, received.bytes);
+    if (con.frames.has_failed()) {
+        std::cerr << "FrameAccumulator for address " << con.address.to_string() << "overflown." << std::endl;
+        return -1;
+    }
+    return received.bytes;
+}
+
+int Network_API::flush_TCP_queue(Connection& con) {
+    IoResult sent = con.queue.flush(con.socket);
+    if (sent.result != Result::Ok) {
+        std::cerr << "Error sending to address " << con.address.to_string() << ": " << std::to_string(sent.os_error) << std::endl;
+        return -1;
+    }
+    std::cout << "Sent " << sent.bytes << " to address " << con.address.to_string() << std::endl;
+    return sent.bytes;
+}
+
+bool Network_API::TCP_queue(TcpType type, const uint8_t* buffer, size_t len, short client_id) {
+    Connection* target = &TCP;
+    if (host) {
+        short index = find_client(client_id);
+        if (index < 0) return false;
+        target = &clients[index];
+    }
+    
     std::vector<uint8_t> packet;
-    if (!build_frame(uint8_t(type), buffer, W.size(), packet)) return false;
-    IoResult R;
-    R = tcp_send(TCP, packet.data(), packet.size());
-    if (R.result != Result::Ok) {
-        std::cout << "Error: " << std::to_string(R.os_error) << std::endl;
+    if (!build_frame(uint8_t(type), buffer, len, packet)) return false;
+    if (!target->queue.enqueue(packet.data(), packet.size())) {
+        std::cerr << "Queue of address " << target->address.to_string() << " is full" << std::endl;
         return false;
     }
-
     return true;
+}
+
+short Network_API::find_client(short client_id) {
+    if (client_id == INVALID_ID) return -1;
+    for (int i = 0; i < clients.size(); i++) {
+        if (clients[i].ID == client_id) {
+            return i;
+        }
+    }
+    std::cerr << "Invalid client ID" << std::endl;
+    return -1;
 }
 
 uint8_t* broadcast_snapshot(const OrderSnapshot& s) {

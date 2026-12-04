@@ -14,26 +14,52 @@
 
 const int MAX_PACKET_SIZE = 100;
 
+struct Connection {
+    short ID;
+    Socket socket;
+    Address address;
+
+    FrameAccumulator frames;
+    SendQueue queue;
+};
+
+const short TCP_ID = -1;
+const short UDP_ID = -2;
+const short INVALID_ID = -200;
+
 class Network_API {
     public:
         Network_API(bool host);
-        bool TCP_connect_with_client();
-        bool TCP_connect_to_server(const std::string& hostname);
-        bool receive_TCP_stream();
-        bool next_TCP_message(Frame& F);
-        bool send_Ping();
-        bool send_PingReturn();
-        void close();
-    private:
-        Address address;
-        Socket TCP;
-        Socket UDP;
-        std::vector<Socket> clients;
-        Address server;
-        bool host;
-        FrameAccumulator frames;
+        void update(std::vector<int>& clients);
+        const bool is_valid() {return valid;}
 
-        bool TCP_send(TcpType type, const uint8_t* buffer, const Buffer_Writer& W);
+        short TCP_connect_with_client(); //connects to client. Returns client ID.
+        bool TCP_connect_to_server(const std::string& hostname);
+        bool next_TCP_message(Frame& F, short client_id = INVALID_ID);
+        bool send_Ping(short client_id = INVALID_ID);
+        bool send_PingReturn(short client_id = INVALID_ID);
+        
+        void close();
+
+        //to become private eventually
+        int receive_TCP_stream(Connection& con); //returns bytes received
+        int flush_TCP_queue(Connection& con); //returns bytes sent
+    private:
+        //self sockets
+        Connection TCP;
+        Connection UDP;
+        //client list (for server use) 
+        std::vector<Connection> clients;
+        Address server;
+
+        bool host;
+        bool valid;
+
+        //DEBUG
+        bool outttt = false;
+
+        bool TCP_queue(TcpType type, const uint8_t* buffer, size_t len, short client_id = INVALID_ID);
+        short find_client(short client_id); //returns index of client
 };
 
 uint8_t* broadcast_snapshot(const OrderSnapshot& s);

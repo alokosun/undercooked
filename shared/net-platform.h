@@ -24,6 +24,7 @@ static uint16_t UDP_PORT = 8006;
   #include <netinet/in.h>
   #include <netinet/in.h>
   #include <netdb.h>
+  #include <fcntl.h>
   using Socket = int;
   using SocketLength = socklen_t;
   const Socket BAD_SOCKET = -1;
@@ -59,12 +60,13 @@ struct Socket {
 
 //socket status
 struct PollItem {
-  Socket sock;
+  Socket socket;
   bool want_read = false;
   bool want_write = false;
   bool can_read = false;   // outputs
   bool can_write = false;
   bool error = false;
+  short index = -1; //client index for sanity
 };
 
 //Initialization
@@ -76,7 +78,7 @@ Socket tcp_create(); //makes a TCP socket
 Socket udp_create(); //makes a UDP socket
 bool bind_port(Socket& s, uint16_t port); //assigns IP address and port to a socket
 void close_socket(Socket& s); //close a socket
-bool set_nonblocking(Socket& s); //configures a socket to return operations immediately.
+bool set_nonblocking(Socket& s, bool enable = true); //configures a socket to return operations immediately.
 //Prevents slow client or operation from freezing server
 int poll_sockets(PollItem* items, size_t count, int timeout_ms); //checks multiple sockets to see which are ready to read or write
 
@@ -97,6 +99,7 @@ sockaddr_in Address_to_sockaddr(const Address& a);
 Address sockaddr_to_Address(const sockaddr_in& sock);
 Result map_error(int e, bool udp); //turn system error into program error
 IoResult fail_result(bool udp);
+void sleep_ms(int ms); //sleep for ms milliseconds
 
 //get current time (for logging... perhaps put this into the logging file lmao)
 inline uint64_t now_ms() {

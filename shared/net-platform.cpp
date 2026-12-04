@@ -2,6 +2,9 @@
 
 #include <cstring>
 #include <unistd.h>
+#include <iostream>
+#include <chrono>
+#include <thread>
 
 //error definitions
 #ifdef _WIN32 //windows
@@ -88,12 +91,127 @@ void close_socket(Socket& s) {
         closesocket(s);
     #else //linux
         close(s);
-    #endif 
+    #endif
 }
 
-bool set_nonblocking(Socket& s); //configures a socket to return operations immediately.
-//Prevents slow client or operation from freezing server
-int poll_sockets(PollItem* items, size_t count, int timeout_ms); //checks multiple sockets to see which are ready to read or write
+//sets socket to be nonblocking or not (according to enable)
+//nonblocking = returns operations immediately instead of halting program. Prevents slow client or operation from freezing program.
+bool set_nonblocking(Socket& s, bool enable) { //enable true by default
+    if (!valid_socket(s)) return false;
+    #ifdef _WIN32
+        u_long mode;
+        if (enable) mode = 1;
+        else mode = 0;
+        return ioctlsocket(
+            s, //socket
+            FIONBIO, //change non-blocking mode
+            &mode //mode of non-blocking mode (on or off according to enable)
+        ) == 0; //return 0 if successful and SOCKET_ERROR otherwise
+    #else
+        int flags = fcntl(
+            s, //socket
+            F_GETFL, //get information
+            0 //unused for this operation
+        );
+        if (flags < 0) return false; //failure check
+
+        //O_NONBLOCK = flag that blocks server
+        if (enable) flags |= O_NONBLOCK; //bitwise or O_NONBLOCK
+        else flags &= ~O_NONBLOCK; //bitwise and with negation of O_NONBLOCK
+        return fcntl(
+            s, //socket
+            F_SETFL, //set information
+            flags //self explanatory
+        ) == 0;
+    #endif
+}
+
+//checks multiple sockets to see which are ready to read or write
+int poll_sockets(PollItem* items, size_t count, int timeout_ms) {
+    if (timeout_ms < 0) timeout_ms = 0; //check for invalid timeout
+
+    fd_set read_fd, //sockets to monitor for readability
+        write_fd, //sockets to monitor for writability
+        error_fd; //sockets to monitor for errors
+
+    //initialize all three as empty
+    FD_ZERO(&read_fd);
+    FD_ZERO(&write_fd);
+    FD_ZERO(&error_fd);
+
+    Socket maxfd = 0; //highest socket descriptor encountered - 
+    //POSIX select() requires first argument to be one greater than the highest monitor descriptor. Ignored by Windows.
+    bool any = false;
+
+    //iterate through sockets
+    for (int i = 0; i < count; ++i) {
+        PollItem& it = items[i];
+        it.can_read = it.can_write = it.error = false; //reset output flags
+        if (!valid_socket(it.socket)) continue; //skip invalid sockets
+        #ifndef _WIN32 //linux - ensure socket is within size
+            if (it.socket >= FD_SETSIZE) {
+                std::cerr << "NET: socket fd " << std::to_string(int(it.socket)) << " exceeds select() limit" << std::endl;
+                continue;
+            }
+        #endif
+
+        //add to socket sets
+        if (it.want_read) FD_SET(it.socket, &read_fd); //add sockets to monitor for readability
+        if (it.want_write) FD_SET(it.socket, &write_fd); //add to sockets to monitor for writability
+        FD_SET(it.socket, &error_fd); //add to sockets to monitor for errors
+
+        if (it.socket > maxfd) maxfd = it.socket;
+        any = true;
+    }
+
+    //return if no sockets
+    if (!any) {
+        sleep_ms(timeout_ms); //to prevent loop
+        return 0;
+    }
+
+    //configure timeout for select
+    timeval timeout;
+    timeout.tv_sec = timeout_ms / 1000; //seconds
+    timeout.tv_usec = (timeout_ms % 1000) * 1000; //microseconds
+
+    //poll them sockets
+    int result = select(
+        static_cast<int>(maxfd + 1), //highest descriptor plus one (ignored on Windows)
+        &read_fd, //sockets to monitor for reading
+        &write_fd, //sockets to monitor for writing
+        &error_fd, //all the sockets to check for errors
+        &timeout //timeout configuration
+    ); //each set only contains ready sockets. Returns number of ready descriptors
+
+    //error checking
+    if (result < 0) {
+        Result r = map_error(last_err(), false);
+        if (r == Result::WouldBlock) return 0;
+        else {
+            return -1;
+        }
+    }
+
+    //iterate through sockets and count ready sockets
+    int ready = 0;
+    for (int i = 0; i < count; ++i) {
+        PollItem& it = items[i];
+        if (!valid_socket(it.socket)) continue;
+        #ifndef _WIN32 //Linux check for size pt 2
+            if (it.socket >= FD_SETSIZE) continue;
+        #endif
+
+        //checks for readiness - nonzero means present in the set
+        it.can_read = FD_ISSET(it.socket, &read_fd) != 0;
+        it.can_write = FD_ISSET(it.socket, &write_fd) != 0;
+        it.error = FD_ISSET(it.socket, &error_fd) != 0;
+
+        if (it.can_read || it.can_write || it.error) ready++;
+    }
+
+    return ready; //num ready sockets
+}
 
 //TCP COMMUNICAION
 //sends bytes through a TCP socket
@@ -265,4 +383,8 @@ IoResult fail_result(bool udp) {
   r.os_error = last_err();
   r.result = map_error(r.os_error, udp);
   return r;
+}
+
+void sleep_ms(int ms) {
+  if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }

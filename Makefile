@@ -40,10 +40,10 @@ COMMON_SRC = \
 
 # Raspberry Pi host
 HOST_SRC = \
-    tests/host/host-TCP-frame.cpp
+    tests/host/host-multiple-TCP.cpp
 
 CLIENT_SRC = \
-	tests/client/client-TCP-frame.cpp
+	tests/client/client-multiple-TCP.cpp
 
 TEST_GEN_SRC = tests/test-main.cpp
 

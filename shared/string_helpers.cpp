@@ -169,3 +169,17 @@ std::string to_string(const GameSnapshot& s)
     }
     return str + "Score: " + std::to_string(s.score) + " points";
 }
+
+std::string to_string(const Status& s) {
+    switch(s) {
+        case Status::Frame:
+            return "Frame";
+        case Status::NoData:
+            return "NoData";
+        case Status::NeedMore:
+            return "NeedMore";
+        case Status::Error:
+            return "Error";
+    }
+    return "unknown";
+}
