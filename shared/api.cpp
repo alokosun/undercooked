@@ -13,7 +13,6 @@ Network_API::Network_API(bool host_) {
     //TCP socket creation
     TCP.ID = TCP_ID;
     TCP.socket = tcp_create();
-    std::cout << "TCP Socket: " << std::to_string(TCP.socket) << std::endl;
     if (!valid_socket(TCP.socket)) {
         std::cerr << "TCP creation failed \n";
         close();
@@ -250,6 +249,16 @@ int Network_API::flush_TCP_queue(Connection& con) {
 }
 
 bool Network_API::TCP_queue(TcpType type, const uint8_t* buffer, size_t len, short client_id) {
+    //handle broadcast
+    if (client_id == BROADCAST) {
+        //queue for every single client
+        bool happy = true;
+        for (unsigned int i = 0; i < clients.size(); i++) {
+            happy = happy && TCP_queue(type, buffer, len, clients[i].ID);
+        }
+        return happy;
+    }
+    
     Connection* target = &TCP;
     if (host) {
         short index = find_client(client_id);

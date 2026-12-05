@@ -25,6 +25,7 @@ struct Connection {
 const short TCP_ID = -1;
 const short UDP_ID = -2;
 const short INVALID_ID = -200;
+const short BROADCAST = -201;
 
 class Network_API {
     public:
