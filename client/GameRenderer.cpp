@@ -27,44 +27,50 @@ void GameRenderer::update(
     float deltaTime
 )
 {
-    sf::Vector2f player1Target(
-        snapshot.player1.x * TILE_SIZE,
-        snapshot.player1.y * TILE_SIZE
-    );
-
-    sf::Vector2f player2Target(
-        snapshot.player2.x * TILE_SIZE,
-        snapshot.player2.y * TILE_SIZE
-    );
-
-    if (!player1Initialized)
+    if (snapshot.playerCount >= 1)
     {
-        player1VisualPosition = player1Target;
-        player1Initialized = true;
-    }
-    else
-    {
-        player1VisualPosition =
-            moveToward(
-                player1VisualPosition,
-                player1Target,
-                deltaTime
-            );
+        sf::Vector2f player1Target(
+            snapshot.players[0].x * TILE_SIZE,
+            snapshot.players[0].y * TILE_SIZE
+        );
+
+        if (!player1Initialized)
+        {
+            player1VisualPosition = player1Target;
+            player1Initialized = true;
+        }
+        else
+        {
+            player1VisualPosition =
+                moveToward(
+                    player1VisualPosition,
+                    player1Target,
+                    deltaTime
+                );
+        }
     }
 
-    if (!player2Initialized)
+    if (snapshot.playerCount >= 2)
     {
-        player2VisualPosition = player2Target;
-        player2Initialized = true;
-    }
-    else
-    {
-        player2VisualPosition =
-            moveToward(
-                player2VisualPosition,
-                player2Target,
-                deltaTime
-            );
+        sf::Vector2f player2Target(
+            snapshot.players[1].x * TILE_SIZE,
+            snapshot.players[1].y * TILE_SIZE
+        );
+
+        if (!player2Initialized)
+        {
+            player2VisualPosition = player2Target;
+            player2Initialized = true;
+        }
+        else
+        {
+            player2VisualPosition =
+                moveToward(
+                    player2VisualPosition,
+                    player2Target,
+                    deltaTime
+                );
+        }
     }
 }
 
@@ -552,19 +558,25 @@ void GameRenderer::drawPlayers(
     const GameSnapshot& snapshot
 )
 {
-    drawPlayer(
-        window,
-        snapshot.player1,
-        player1VisualPosition,
-        sf::Color(65, 120, 230)
-    );
+    if (snapshot.playerCount >= 1)
+    {
+        drawPlayer(
+            window,
+            snapshot.players[0],
+            player1VisualPosition,
+            sf::Color(65, 120, 230)
+        );
+    }
 
-    drawPlayer(
-        window,
-        snapshot.player2,
-        player2VisualPosition,
-        sf::Color(220, 70, 70)
-    );
+    if (snapshot.playerCount >= 2)
+    {
+        drawPlayer(
+            window,
+            snapshot.players[1],
+            player2VisualPosition,
+            sf::Color(220, 70, 70)
+        );
+    }
 }
 
 

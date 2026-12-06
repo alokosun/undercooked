@@ -1,421 +1,232 @@
 #include <SFML/Graphics.hpp>
 
+#include <cstdint>
 #include <iostream>
+#include <string>
 
 #include "GameRenderer.h"
-#include "GameState.h"
-#include "Item.h"
-#include "Station.h"
+#include "GameSnapshot.h"
+#include "Settings.h"
+#include "api.h"
+#include "net-platform.h"
+#include "packetmaker.h"
+#include "protocol.h"
+#include "serialization.h"
 
-
-// ============================================================
-// Finds which station the player is standing next to.
-// Returns station ID, or -1 if none.
-// ============================================================
-
-int findAdjacentStation(GameState& game, int playerId)
+enum class NetCommand : uint8_t
 {
-    for (int stationId = 1; stationId <= MAX_STATIONS; stationId++)
+    Hello = 0,
+    MoveUp,
+    MoveDown,
+    MoveLeft,
+    MoveRight,
+    Interact,
+    Lettuce,
+    Tomato,
+    Bun,
+    Patty
+};
+
+bool sendCommand(
+    Socket& udpSocket,
+    const Address& server,
+    uint8_t playerId,
+    NetCommand command
+)
+{
+    uint8_t packet[3];
+
+    packet[0] = static_cast<uint8_t>(UdpType::Input);
+    packet[1] = playerId;
+    packet[2] = static_cast<uint8_t>(command);
+
+    IoResult sent =
+        udp_send(
+            udpSocket,
+            packet,
+            sizeof(packet),
+            server
+        );
+
+    return sent.result == Result::Ok;
+}
+
+bool receiveLatestSnapshot(
+    Socket& udpSocket,
+    GameSnapshot& latestSnapshot
+)
+{
+    bool receivedAny = false;
+
+    while (true)
     {
-        if (game.isPlayerAdjacentToStation(playerId, stationId))
+        uint8_t packet[MAX_UDP_SIZE]{};
+        Address from{};
+
+        IoResult received =
+            udp_recv(
+                udpSocket,
+                packet,
+                sizeof(packet),
+                &from
+            );
+
+        if (received.result == Result::WouldBlock)
         {
-            return stationId;
+            break;
+        }
+
+        if (received.result != Result::Ok)
+        {
+            break;
+        }
+
+        if (received.bytes < 2)
+        {
+            continue;
+        }
+
+        if (packet[0] !=
+            static_cast<uint8_t>(UdpType::Snapshot))
+        {
+            continue;
+        }
+
+        Buffer_Reader reader(
+            packet + 1,
+            static_cast<size_t>(received.bytes - 1)
+        );
+
+        UDP_Snapshot protocolSnapshot{};
+        decode(reader, protocolSnapshot);
+
+        if (!reader.ok())
+        {
+            continue;
+        }
+
+        latestSnapshot =
+            from_protocol(protocolSnapshot);
+
+        receivedAny = true;
+    }
+
+    return receivedAny;
+}
+
+int main(int argc, char* argv[])
+{
+    std::string hostname = "127.0.0.1";
+    uint8_t playerId = 1;
+
+    if (argc >= 2)
+    {
+        hostname = argv[1];
+    }
+
+    if (argc >= 3)
+    {
+        int requestedPlayer = std::stoi(argv[2]);
+
+        if (requestedPlayer == 1 ||
+            requestedPlayer == 2)
+        {
+            playerId =
+                static_cast<uint8_t>(
+                    requestedPlayer
+                );
         }
     }
 
-    return -1;
-}
-
-
-// ============================================================
-// Perform contextual interaction using E.
-//
-// Behavior depends on station type and current player state.
-// ============================================================
-
-bool interact(GameState& game, int playerId)
-{
-    int stationId =
-        findAdjacentStation(game, playerId);
-
-    if (stationId == -1)
+    if (!platform_init())
     {
-        std::cout
-            << "No station nearby."
+        std::cerr
+            << "Network platform initialization failed."
+            << std::endl;
+        return 1;
+    }
+
+    Socket udpSocket = udp_create();
+
+    if (!valid_socket(udpSocket))
+    {
+        std::cerr
+            << "Could not create UDP socket."
+            << std::endl;
+        platform_shutdown();
+        return 1;
+    }
+
+    if (!set_nonblocking(udpSocket))
+    {
+        std::cerr
+            << "Could not set UDP socket nonblocking."
+            << std::endl;
+        close_socket(udpSocket);
+        platform_shutdown();
+        return 1;
+    }
+
+    Address server{};
+
+    if (!resolve(
+            hostname,
+            UDP_PORT,
+            server))
+    {
+        std::cerr
+            << "Could not resolve server: "
+            << hostname
             << std::endl;
 
-        return false;
+        close_socket(udpSocket);
+        platform_shutdown();
+        return 1;
     }
-
-
-    Station* station =
-        game.getStation(stationId);
-
-    if (station == nullptr)
-    {
-        return false;
-    }
-
-
-    Player& player =
-        game.getPlayer1();
-
 
     std::cout
-        << "Interacting with station "
-        << stationId
+        << "Connecting gameplay client to "
+        << server.to_string()
+        << " as Player "
+        << static_cast<int>(playerId)
         << std::endl;
 
+    // First packet registers this UDP endpoint with the server.
+    sendCommand(
+        udpSocket,
+        server,
+        playerId,
+        NetCommand::Hello
+    );
 
-    // ========================================================
-    // CHOPPING STATION
-    // ========================================================
-
-    if (station->getType() ==
-        StationType::ChoppingStation)
-    {
-        // If item is already on chopping station,
-        // chop it first.
-        if (station->isOccupied() &&
-            !player.isHoldingItem())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Chop,
-                    stationId))
-            {
-                std::cout
-                    << "Chopped item."
-                    << std::endl;
-
-                return true;
-            }
-
-            // If it cannot be chopped anymore,
-            // pick it back up.
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Pickup,
-                    stationId))
-            {
-                std::cout
-                    << "Picked up item from chopping station."
-                    << std::endl;
-
-                return true;
-            }
-        }
-
-
-        // Holding something + empty station = drop it.
-        if (player.isHoldingItem() &&
-            !station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Drop,
-                    stationId))
-            {
-                std::cout
-                    << "Placed item on chopping station."
-                    << std::endl;
-
-                return true;
-            }
-        }
-    }
-
-
-    // ========================================================
-    // STOVE
-    // ========================================================
-
-    if (station->getType() ==
-        StationType::Stove)
-    {
-        if (station->isOccupied() &&
-            !player.isHoldingItem())
-        {
-            // Try starting cooking.
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Cook,
-                    stationId))
-            {
-                std::cout
-                    << "Started cooking."
-                    << std::endl;
-
-                return true;
-            }
-
-            // If cooking isn't possible, try pickup.
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Pickup,
-                    stationId))
-            {
-                std::cout
-                    << "Picked up item from stove."
-                    << std::endl;
-
-                return true;
-            }
-        }
-
-
-        if (player.isHoldingItem() &&
-            !station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Drop,
-                    stationId))
-            {
-                std::cout
-                    << "Placed item on stove."
-                    << std::endl;
-
-                return true;
-            }
-        }
-    }
-
-
-    // ========================================================
-    // PLATE STATION
-    // ========================================================
-
-    if (station->getType() ==
-        StationType::PlateStation)
-    {
-        // Holding ingredient + plate is present.
-        if (player.isHoldingItem() &&
-            station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Plate,
-                    stationId))
-            {
-                std::cout
-                    << "Added ingredient to plate."
-                    << std::endl;
-
-                return true;
-            }
-        }
-
-
-        // Not holding anything -> pick up plate.
-        if (!player.isHoldingItem() &&
-            station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Pickup,
-                    stationId))
-            {
-                std::cout
-                    << "Picked up plate."
-                    << std::endl;
-
-                return true;
-            }
-        }
-
-
-        // Empty station and holding something.
-        if (player.isHoldingItem() &&
-            !station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Drop,
-                    stationId))
-            {
-                std::cout
-                    << "Placed item at plate station."
-                    << std::endl;
-
-                return true;
-            }
-        }
-    }
-
-
-    // ========================================================
-    // SERVING STATION
-    // ========================================================
-
-    if (station->getType() ==
-        StationType::ServingStation)
-    {
-        if (game.handleAction(
-                playerId,
-                ActionType::Serve,
-                stationId))
-        {
-            std::cout
-                << "Order served!"
-                << std::endl;
-
-            return true;
-        }
-
-
-        if (player.isHoldingItem() &&
-            !station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Drop,
-                    stationId))
-            {
-                std::cout
-                    << "Placed item at serving station."
-                    << std::endl;
-
-                return true;
-            }
-        }
-    }
-
-
-    // ========================================================
-    // INGREDIENT STATION
-    // ========================================================
-
-    if (station->getType() ==
-        StationType::IngredientStation)
-    {
-        if (!player.isHoldingItem() &&
-            station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Pickup,
-                    stationId))
-            {
-                std::cout
-                    << "Picked up ingredient."
-                    << std::endl;
-
-                return true;
-            }
-        }
-
-
-        if (player.isHoldingItem() &&
-            !station->isOccupied())
-        {
-            if (game.handleAction(
-                    playerId,
-                    ActionType::Drop,
-                    stationId))
-            {
-                std::cout
-                    << "Placed item at ingredient station."
-                    << std::endl;
-
-                return true;
-            }
-        }
-    }
-
-
-    std::cout
-        << "Nothing happened."
-        << std::endl;
-
-    return false;
-}
-
-
-// ============================================================
-// MAIN
-// ============================================================
-
-int main()
-{
     constexpr int TILE_SIZE = 64;
-
-    constexpr int WINDOW_WIDTH =
-        10 * TILE_SIZE;
-
-    constexpr int WINDOW_HEIGHT =
-        8 * TILE_SIZE;
-
 
     sf::RenderWindow window(
         sf::VideoMode(
-            WINDOW_WIDTH,
-            WINDOW_HEIGHT
+            10 * TILE_SIZE,
+            8 * TILE_SIZE
         ),
-        "Undercooked"
+        "Undercooked - Network Client"
     );
 
     window.setFramerateLimit(60);
 
-
-    // ========================================================
-    // REAL LOCAL GAME STATE
-    // ========================================================
-
-    GameState game;
-
-
-    // ========================================================
-    // TEMPORARY ITEMS FOR LOCAL CLIENT TESTING
-    //
-    // These stay alive for the entire program, so the Station
-    // Item* pointers remain valid.
-    // ========================================================
-
-    Item tomato(
-        1,
-        ItemType::Tomato
-    );
-
-    Item plate(
-        2,
-        ItemType::Plate
-    );
-
-
-    // Ingredient station = station 1
-    game.placeItemAtStation(
-        &tomato,
-        1
-    );
-
-
-    // Plate station = station 4
-    game.placeItemAtStation(
-        &plate,
-        4
-    );
-
-
     GameRenderer renderer;
 
+    GameSnapshot latestSnapshot{};
+    latestSnapshot.playerCount = 0;
 
     sf::Clock frameClock;
-    sf::Clock secondClock;
+    sf::Clock registrationClock;
 
-
-    // ========================================================
-    // MAIN LOOP
-    // ========================================================
+    bool hasSnapshot = false;
 
     while (window.isOpen())
     {
         float deltaTime =
             frameClock.restart().asSeconds();
 
-
         sf::Event event{};
-
 
         while (window.pollEvent(event))
         {
@@ -425,143 +236,134 @@ int main()
                 window.close();
             }
 
-
-            if (event.type ==
+            if (event.type !=
                 sf::Event::KeyPressed)
             {
-                switch (event.key.code)
-                {
-                    // ----------------------------------------
-                    // Movement
-                    // ----------------------------------------
+                continue;
+            }
 
-                    case sf::Keyboard::W:
-                    case sf::Keyboard::Up:
+            NetCommand command =
+                NetCommand::Hello;
 
-                        game.handleAction(
-                            1,
-                            ActionType::MoveUp
-                        );
+            bool shouldSend = true;
 
-                        break;
+            switch (event.key.code)
+            {
+                case sf::Keyboard::W:
+                case sf::Keyboard::Up:
+                    command = NetCommand::MoveUp;
+                    break;
 
+                case sf::Keyboard::S:
+                case sf::Keyboard::Down:
+                    command = NetCommand::MoveDown;
+                    break;
 
-                    case sf::Keyboard::S:
-                    case sf::Keyboard::Down:
+                case sf::Keyboard::A:
+                case sf::Keyboard::Left:
+                    command = NetCommand::MoveLeft;
+                    break;
 
-                        game.handleAction(
-                            1,
-                            ActionType::MoveDown
-                        );
+                case sf::Keyboard::D:
+                case sf::Keyboard::Right:
+                    command = NetCommand::MoveRight;
+                    break;
 
-                        break;
+                case sf::Keyboard::E:
+                    command = NetCommand::Interact;
+                    break;
 
+                case sf::Keyboard::Num1:
+                    command = NetCommand::Lettuce;
+                    break;
 
-                    case sf::Keyboard::A:
-                    case sf::Keyboard::Left:
+                case sf::Keyboard::Num2:
+                    command = NetCommand::Tomato;
+                    break;
 
-                        game.handleAction(
-                            1,
-                            ActionType::MoveLeft
-                        );
+                case sf::Keyboard::Num3:
+                    command = NetCommand::Bun;
+                    break;
 
-                        break;
+                case sf::Keyboard::Num4:
+                    command = NetCommand::Patty;
+                    break;
 
+                case sf::Keyboard::Escape:
+                    window.close();
+                    shouldSend = false;
+                    break;
 
-                    case sf::Keyboard::D:
-                    case sf::Keyboard::Right:
+                default:
+                    shouldSend = false;
+                    break;
+            }
 
-                        game.handleAction(
-                            1,
-                            ActionType::MoveRight
-                        );
-
-                        break;
-
-
-                    // ----------------------------------------
-                    // Interaction
-                    // ----------------------------------------
-
-                    case sf::Keyboard::E:
-
-                        interact(
-                            game,
-                            1
-                        );
-
-                        break;
-
-
-                    case sf::Keyboard::Escape:
-
-                        window.close();
-
-                        break;
-
-
-                    default:
-                        break;
-                }
+            if (shouldSend)
+            {
+                sendCommand(
+                    udpSocket,
+                    server,
+                    playerId,
+                    command
+                );
             }
         }
 
-
-        // ====================================================
-        // Update timers
-        // ====================================================
-
-        game.updatePlayerActions(
-            deltaTime
-        );
-
-
-        if (secondClock.getElapsedTime().asSeconds()
-            >= 1.0f)
+        // Re-register periodically until the first snapshot arrives.
+        if (!hasSnapshot &&
+            registrationClock.getElapsedTime().asSeconds()
+                >= 1.0f)
         {
-            game.updateCookingTimers(1);
-            game.updateOrders(1);
+            sendCommand(
+                udpSocket,
+                server,
+                playerId,
+                NetCommand::Hello
+            );
 
-            secondClock.restart();
+            registrationClock.restart();
         }
 
+        if (receiveLatestSnapshot(
+                udpSocket,
+                latestSnapshot))
+        {
+            if (!hasSnapshot)
+            {
+                std::cout
+                    << "Receiving authoritative snapshots."
+                    << std::endl;
+            }
 
-        // ====================================================
-        // Get authoritative game snapshot
-        // ====================================================
+            hasSnapshot = true;
+        }
 
-        GameSnapshot snapshot =
-            game.getSnapshot();
-
-
-        // ====================================================
-        // Renderer interpolation
-        // ====================================================
-
-        renderer.update(
-            snapshot,
-            deltaTime
-        );
-
-
-        // ====================================================
-        // Draw
-        // ====================================================
+        if (hasSnapshot)
+        {
+            renderer.update(
+                latestSnapshot,
+                deltaTime
+            );
+        }
 
         window.clear(
             sf::Color(35, 38, 42)
         );
 
-
-        renderer.render(
-            window,
-            snapshot
-        );
-
+        if (hasSnapshot)
+        {
+            renderer.render(
+                window,
+                latestSnapshot
+            );
+        }
 
         window.display();
     }
 
+    close_socket(udpSocket);
+    platform_shutdown();
 
     return 0;
 }

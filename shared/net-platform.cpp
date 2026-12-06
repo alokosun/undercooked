@@ -56,7 +56,13 @@ Socket tcp_create() {
     return s;
 }
 
-Socket udp_create(); //makes a UDP socket
+Socket udp_create() {
+    return socket(
+        AF_INET,
+        SOCK_DGRAM,
+        0
+    );
+} //makes a UDP socket
 
 //assigns IP address and port to a socket
 //binds socket to ipv4 on any interface at specified port
@@ -289,8 +295,94 @@ IoResult connect_to(Socket& s, const Address& addr) {
 }
 
 //UDP COMMUNICATION
-IoResult udp_send(Socket& s, const void* data, size_t len, const Address& to); //sends UDP datagram to address/port
-IoResult udp_recv(Socket& s, void* buf, size_t cap, Address* from); //receives UDP datagram and identifies sender
+IoResult udp_send(
+    Socket& s,
+    const void* data,
+    size_t len,
+    const Address& to
+) {
+    sockaddr_in destination =
+        Address_to_sockaddr(to);
+
+#ifdef _WIN32
+    int bytes_out = sendto(
+        s,
+        static_cast<const char*>(data),
+        static_cast<int>(len),
+        0,
+        reinterpret_cast<const sockaddr*>(&destination),
+        sizeof(destination)
+    );
+#else
+    int bytes_out = static_cast<int>(
+        sendto(
+            s,
+            data,
+            len,
+            0,
+            reinterpret_cast<const sockaddr*>(&destination),
+            sizeof(destination)
+        )
+    );
+#endif
+
+    if (bytes_out < 0)
+        return fail_result(true);
+
+    return IoResult {
+        Result::Ok,
+        bytes_out,
+        0
+    };
+}
+
+IoResult udp_recv(
+    Socket& s,
+    void* buf,
+    size_t cap,
+    Address* from
+) {
+    sockaddr_in source{};
+    SocketLength sourceLength =
+        sizeof(source);
+
+#ifdef _WIN32
+    int bytes_received = recvfrom(
+        s,
+        static_cast<char*>(buf),
+        static_cast<int>(cap),
+        0,
+        reinterpret_cast<sockaddr*>(&source),
+        &sourceLength
+    );
+#else
+    int bytes_received = static_cast<int>(
+        recvfrom(
+            s,
+            buf,
+            cap,
+            0,
+            reinterpret_cast<sockaddr*>(&source),
+            &sourceLength
+        )
+    );
+#endif
+
+    if (bytes_received < 0)
+        return fail_result(true);
+
+    if (from != nullptr)
+    {
+        *from =
+            sockaddr_to_Address(source);
+    }
+
+    return IoResult {
+        Result::Ok,
+        bytes_received,
+        0
+    };
+}
 
 //UTILITIES
 //resolves hostname to ip address using inbuilt mDNS

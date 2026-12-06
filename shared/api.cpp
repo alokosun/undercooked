@@ -530,8 +530,13 @@ GameSnapshot from_protocol(const UDP_Snapshot& su)
     // Players
     // -----------------------------
 
-    for (int i = 0; i < su.num_players; i++) {
-        s.players[i] = from_protocol(su.players[i]);
+    s.playerCount =
+        std::min<int>(su.num_players, MAX_PLAYERS);
+
+    for (int i = 0; i < s.playerCount; i++)
+    {
+        s.players[i] =
+            from_protocol(su.players[i]);
     }
 
     // -----------------------------
