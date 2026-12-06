@@ -21,6 +21,12 @@ private:
     bool player1Initialized;
     bool player2Initialized;
 
+    sf::Font font;
+    bool fontLoaded;
+
+    float orderPopTimers[MAX_ORDERS];
+    int previousOrderCount;
+
 public:
     GameRenderer();
 
@@ -63,6 +69,16 @@ private:
     );
 
     void drawPlayers(
+        sf::RenderWindow& window,
+        const GameSnapshot& snapshot
+    );
+
+    void drawHUD(
+        sf::RenderWindow& window,
+        const GameSnapshot& snapshot
+    );
+
+    void drawOrderCards(
         sf::RenderWindow& window,
         const GameSnapshot& snapshot
     );

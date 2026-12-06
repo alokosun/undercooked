@@ -7,7 +7,8 @@ GameState::GameState()
           Player(2, 8, 6)
       },
       nextItemId(1),
-      score(0)
+      score(0),
+      secondsUntilNextOrder(25)
 {
     stations.emplace_back(1, StationType::IngredientStation, 2, 2);
     stations.emplace_back(2, StationType::ChoppingStation, 4, 2);
@@ -15,8 +16,10 @@ GameState::GameState()
     stations.emplace_back(4, StationType::PlateStation, 6, 4);
     stations.emplace_back(5, StationType::ServingStation, 7, 4);
 
-    orders.emplace_back(1, RecipeType::Salad, 60);
-    orders.emplace_back(2, RecipeType::Burger, 90);
+    // Start with one order, then introduce the second order later.
+    // This gives the game an Overcooked-style order flow instead of
+    // dumping every order on screen immediately.
+    orders.emplace_back(1, RecipeType::Salad, 120);
 }
 
 Player* GameState::getPlayer(int playerId)
@@ -498,6 +501,23 @@ void GameState::updateOrders(int seconds)
     {
         order.updateTimer(seconds);
     }
+
+    if (orders.size() < MAX_ORDERS)
+    {
+        secondsUntilNextOrder -= seconds;
+
+        if (secondsUntilNextOrder <= 0)
+        {
+            addOrder(
+                RecipeType::Burger,
+                150
+            );
+
+            // No more recipes are queued right now, but keeping
+            // this positive avoids repeated attempts every tick.
+            secondsUntilNextOrder = 9999;
+        }
+    }
 }
 
 const std::vector<Order>& GameState::getOrders() const
@@ -612,13 +632,13 @@ bool GameState::handleAction(int playerId, ActionType action, int targetId)
 GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
-    
+
     // ========================================================
     // Players
     // ========================================================
-    
+
     snapshot.playerCount = 0;
-    
+
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
         const Player& player = players[i];
@@ -650,14 +670,9 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.playerCount++;
     }
 
-
     // ========================================================
     // Stations
     // ========================================================
-
-    // Only include stations that currently contain an item.
-    // Empty stations do not need to be repeatedly transmitted,
-    // because their location/type are already defined by the map.
 
     snapshot.stationCount = 0;
 
@@ -679,12 +694,13 @@ GameSnapshot GameState::getSnapshot() const
             station.getId();
 
         snapshot.stations[i].occupied =
-            station.isOccupied();
+            true;
 
         snapshot.stations[i].cookingTimeRemaining =
             station.getCookingTimeRemaining();
 
-        Item* item = station.getItem();
+        Item* item =
+            station.getItem();
 
         if (item != nullptr)
         {
@@ -698,20 +714,25 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.stationCount++;
     }
 
-
     // ========================================================
     // Orders
     // ========================================================
 
     snapshot.orderCount =
-        static_cast<int>(orders.size());
+        static_cast<int>(
+            orders.size()
+        );
 
-    if (snapshot.orderCount > MAX_ORDERS)
+    if (snapshot.orderCount >
+        MAX_ORDERS)
     {
-        snapshot.orderCount = MAX_ORDERS;
+        snapshot.orderCount =
+            MAX_ORDERS;
     }
 
-    for (int i = 0; i < snapshot.orderCount; i++)
+    for (int i = 0;
+         i < snapshot.orderCount;
+         i++)
     {
         snapshot.orders[i].orderId =
             orders[i].getId();
@@ -728,11 +749,6 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.orders[i].expired =
             orders[i].isExpired();
     }
-
-
-    // ========================================================
-    // Score
-    // ========================================================
 
     snapshot.score = score;
 

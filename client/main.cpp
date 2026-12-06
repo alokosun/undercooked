@@ -204,7 +204,7 @@ int main(int argc, char* argv[])
     sf::RenderWindow window(
         sf::VideoMode(
             10 * TILE_SIZE,
-            8 * TILE_SIZE
+            600
         ),
         "Undercooked - Network Client"
     );

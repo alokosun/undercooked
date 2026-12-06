@@ -7,8 +7,27 @@ GameRenderer::GameRenderer()
     : player1VisualPosition(0.0f, 0.0f),
       player2VisualPosition(0.0f, 0.0f),
       player1Initialized(false),
-      player2Initialized(false)
+      player2Initialized(false),
+      fontLoaded(false),
+      orderPopTimers{0.0f, 0.0f},
+      previousOrderCount(0)
 {
+    const char* fontPaths[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/mnt/c/Windows/Fonts/arial.ttf"
+    };
+
+    for (const char* path : fontPaths)
+    {
+        if (font.loadFromFile(path))
+        {
+            fontLoaded = true;
+            break;
+        }
+    }
+
     mapLayout = {
         "##########",
         "#........#",
@@ -72,6 +91,31 @@ void GameRenderer::update(
                 );
         }
     }
+
+    if (snapshot.orderCount > previousOrderCount)
+    {
+        for (int i = previousOrderCount;
+             i < snapshot.orderCount && i < MAX_ORDERS;
+             i++)
+        {
+            orderPopTimers[i] = 0.65f;
+        }
+    }
+
+    previousOrderCount = snapshot.orderCount;
+
+    for (int i = 0; i < MAX_ORDERS; i++)
+    {
+        if (orderPopTimers[i] > 0.0f)
+        {
+            orderPopTimers[i] -= deltaTime;
+
+            if (orderPopTimers[i] < 0.0f)
+            {
+                orderPopTimers[i] = 0.0f;
+            }
+        }
+    }
 }
 
 
@@ -114,6 +158,8 @@ void GameRenderer::render(
 {
     drawMap(window);
     drawPlayers(window, snapshot);
+    drawOrderCards(window, snapshot);
+    drawHUD(window, snapshot);
 }
 
 
@@ -550,6 +596,270 @@ void GameRenderer::drawMap(
             }
         }
     }
+}
+
+
+void GameRenderer::drawOrderCards(
+    sf::RenderWindow& window,
+    const GameSnapshot& snapshot
+)
+{
+    const float cardWidth = 150.0f;
+    const float cardHeight = 72.0f;
+    const float gap = 12.0f;
+
+    for (int i = 0;
+         i < snapshot.orderCount && i < MAX_ORDERS;
+         i++)
+    {
+        const OrderSnapshot& order =
+            snapshot.orders[i];
+
+        float popProgress = 1.0f;
+
+        if (orderPopTimers[i] > 0.0f)
+        {
+            popProgress =
+                1.0f -
+                (orderPopTimers[i] / 0.65f);
+
+            if (popProgress < 0.0f)
+                popProgress = 0.0f;
+
+            if (popProgress > 1.0f)
+                popProgress = 1.0f;
+        }
+
+        float scale =
+            0.75f +
+            0.25f * popProgress;
+
+        float x =
+            640.0f -
+            (cardWidth + 14.0f) -
+            i * (cardWidth + gap);
+
+        float y =
+            10.0f -
+            (1.0f - popProgress) * 35.0f;
+
+        sf::RectangleShape card(
+            sf::Vector2f(
+                cardWidth * scale,
+                cardHeight * scale
+            )
+        );
+
+        card.setPosition(x, y);
+
+        if (order.completed)
+        {
+            card.setFillColor(
+                sf::Color(60, 125, 75, 235)
+            );
+        }
+        else if (order.expired)
+        {
+            card.setFillColor(
+                sf::Color(125, 55, 55, 235)
+            );
+        }
+        else
+        {
+            card.setFillColor(
+                sf::Color(248, 241, 214, 245)
+            );
+        }
+
+        card.setOutlineThickness(3.0f);
+        card.setOutlineColor(
+            sf::Color(90, 75, 55)
+        );
+
+        window.draw(card);
+
+        if (!fontLoaded)
+        {
+            continue;
+        }
+
+        std::string recipeName = "Order";
+
+        if (order.recipe == RecipeType::Salad)
+        {
+            recipeName = "SALAD";
+        }
+        else if (order.recipe == RecipeType::Burger)
+        {
+            recipeName = "BURGER";
+        }
+
+        sf::Text recipeText;
+        recipeText.setFont(font);
+        recipeText.setString(recipeName);
+        recipeText.setCharacterSize(
+            static_cast<unsigned int>(
+                17.0f * scale
+            )
+        );
+        recipeText.setStyle(sf::Text::Bold);
+        recipeText.setFillColor(
+            order.completed || order.expired
+                ? sf::Color::White
+                : sf::Color(55, 45, 35)
+        );
+        recipeText.setPosition(
+            x + 12.0f * scale,
+            y + 8.0f * scale
+        );
+        window.draw(recipeText);
+
+        std::string status;
+
+        if (order.completed)
+        {
+            status = "DONE";
+        }
+        else if (order.expired)
+        {
+            status = "EXPIRED";
+        }
+        else
+        {
+            status =
+                std::to_string(
+                    order.timeRemaining
+                ) +
+                " sec";
+        }
+
+        sf::Text timerText;
+        timerText.setFont(font);
+        timerText.setString(status);
+        timerText.setCharacterSize(
+            static_cast<unsigned int>(
+                18.0f * scale
+            )
+        );
+        timerText.setStyle(sf::Text::Bold);
+        timerText.setFillColor(
+            order.completed || order.expired
+                ? sf::Color::White
+                : sf::Color(185, 70, 45)
+        );
+        timerText.setPosition(
+            x + 12.0f * scale,
+            y + 38.0f * scale
+        );
+        window.draw(timerText);
+    }
+}
+
+
+void GameRenderer::drawHUD(
+    sf::RenderWindow& window,
+    const GameSnapshot& snapshot
+)
+{
+    constexpr float HUD_Y = 512.0f;
+    constexpr float HUD_HEIGHT = 88.0f;
+
+    sf::RectangleShape background(
+        sf::Vector2f(640.0f, HUD_HEIGHT)
+    );
+
+    background.setPosition(
+        0.0f,
+        HUD_Y
+    );
+
+    background.setFillColor(
+        sf::Color(24, 27, 31)
+    );
+
+    background.setOutlineThickness(2.0f);
+    background.setOutlineColor(
+        sf::Color(80, 85, 92)
+    );
+
+    window.draw(background);
+
+    if (!fontLoaded)
+    {
+        return;
+    }
+
+    sf::Text scoreText;
+    scoreText.setFont(font);
+    scoreText.setCharacterSize(24);
+    scoreText.setStyle(sf::Text::Bold);
+    scoreText.setFillColor(sf::Color::White);
+    scoreText.setPosition(
+        22.0f,
+        HUD_Y + 27.0f
+    );
+    scoreText.setString(
+        "Score: " +
+        std::to_string(snapshot.score)
+    );
+    window.draw(scoreText);
+
+    int nearestTime = -1;
+    int activeOrders = 0;
+
+    for (int i = 0;
+         i < snapshot.orderCount;
+         i++)
+    {
+        const OrderSnapshot& order =
+            snapshot.orders[i];
+
+        if (order.completed ||
+            order.expired)
+        {
+            continue;
+        }
+
+        activeOrders++;
+
+        if (nearestTime < 0 ||
+            order.timeRemaining < nearestTime)
+        {
+            nearestTime =
+                order.timeRemaining;
+        }
+    }
+
+    sf::Text statusText;
+    statusText.setFont(font);
+    statusText.setCharacterSize(20);
+    statusText.setStyle(sf::Text::Bold);
+    statusText.setFillColor(
+        sf::Color(225, 228, 235)
+    );
+    statusText.setPosition(
+        240.0f,
+        HUD_Y + 30.0f
+    );
+
+    if (nearestTime >= 0)
+    {
+        statusText.setString(
+            "Active Orders: " +
+            std::to_string(activeOrders) +
+            "    Next: " +
+            std::to_string(nearestTime) +
+            "s"
+        );
+    }
+    else
+    {
+        statusText.setString(
+            "Waiting for next order..."
+        );
+    }
+
+    window.draw(statusText);
 }
 
 
