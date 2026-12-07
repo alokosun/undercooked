@@ -185,3 +185,81 @@ std::string to_string(const Status& s) {
     }
     return "unknown";
 }
+
+std::string to_string(TcpType t) {
+    switch(t) {
+        case TcpType::Hello:
+            return "Hello";
+        case TcpType::Welcome:
+            return "Welcome";
+        case TcpType::Reject:
+            return "Reject";
+        case TcpType::LobbyState:
+            return "LobbyState";
+        case TcpType::Ready:
+            return "Ready";
+        case TcpType::Start:
+            return "Start";
+        case TcpType::Leave:
+            return "Leave";
+        case TcpType::PlayerLeft:
+            return "PlayerLeft";
+        case TcpType::Ping:
+            return "TCP Ping";
+        case TcpType::PingReturn:
+            return "TCP PingReturn";
+    }
+    return "unknown";
+}
+
+std::string to_string(UdpType t) {
+    switch(t) {
+        case UdpType::Input:
+            return "Input";
+        case UdpType::Snapshot:
+            return "Snapshot";
+        case UdpType::Ping:
+            return "UDP Ping";
+        case UdpType::PingReturn:
+            return "UDP PingReturn";
+        case UdpType::Registration:
+            return "Registration";
+        case UdpType::Registration_ACK:
+            return "RegistrationACK";
+    }
+    return "unknown";
+}
+
+std::string to_string(RejectReason r) {
+    switch(r) {
+        case RejectReason::VersionMismatch:
+            return "VersionMismatch";
+        case RejectReason::LobbyFull:
+            return "LobbyFull";
+        case RejectReason::GameInProgress:
+            return "GameInProgress";
+        case RejectReason::BadName:
+            return "BadName";
+        case RejectReason::DuplicateName:
+            return "Duplicate Name";
+        case RejectReason::Malformed:
+            return "Malformed";
+    }
+    return "unknown";
+}
+
+std::string to_string(LeaveReason r) {
+    switch (r) {
+        case LeaveReason::Quit:
+            return "Quit";
+        case LeaveReason::Timeout:
+            return "Timeout";
+        case LeaveReason::Kicked:
+            return "Kicked";
+        case LeaveReason::ConnectionLost:
+            return "ConnectionLost";
+        case LeaveReason::ProtocolError:
+            return "Protocol Error";
+    }
+    return "unknown";
+}

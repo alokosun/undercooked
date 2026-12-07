@@ -100,20 +100,32 @@ const char* to_string(UdpCheck c) {
 }
 
 //Writes UDP Header
-void write_udp_header(Buffer_Writer& w, const UdpType& type) {
-  w.u8(uint8_t(type));
+void write_udp_datagram(const uint8_t* data, size_t len, const UdpType& type, short client_id, std::vector<uint8_t>& out) {
+  out.push_back(static_cast<uint8_t>(type));
+  out.push_back(static_cast<uint8_t>(client_id));
+
+  for (unsigned int i = 0; i < len; i++) {
+    out.push_back(data[i]);
+  }
 }
 
 //basic UDP Error checking and returns type
-UdpCheck parse_udp_type(const uint8_t* data, size_t len, UdpType& type_out) {
+UdpCheck parse_udp_datagram(const uint8_t* data, size_t bytes_received, Datagram& out) {
   //size checks
-  if (len < 1) return UdpCheck::TooSmall;
-  if (len > MAX_UDP_SIZE) return UdpCheck::TooLarge;
+  if (bytes_received < 1) return UdpCheck::TooSmall;
+  if (bytes_received > MAX_UDP_SIZE) return UdpCheck::TooLarge;
 
   //check type
-  uint8_t type = data[0];
-  if (!is_known_udp_type(type)) return UdpCheck::UnknownType;
+  out.type = data[0];
+  if (!is_known_udp_type(out.type)) return UdpCheck::UnknownType;
 
-  type_out = static_cast<UdpType>(type);
+  //extract id
+  out.type = data[1];
+
+  //extract data
+  for (unsigned int i = 3; i < bytes_received; i++) {
+    out.data.push_back(data[i]);
+  }
+
   return UdpCheck::Ok;
 }

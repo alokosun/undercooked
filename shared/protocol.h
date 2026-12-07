@@ -51,7 +51,8 @@ enum class TcpType : uint8_t {
 };
 
 enum class UdpType : uint8_t { 
-  Input = 0, Snapshot = 1, Ping = 2, PingReturn = 3
+  Input = 0, Snapshot = 1, Ping = 2, PingReturn = 3,
+  Registration = 4, Registration_ACK = 5
 };
 
 enum class RejectReason : uint8_t {
@@ -77,13 +78,14 @@ constexpr uint8_t kFlagDrop     = 1 << 5;
 inline bool is_known_tcp_type(uint8_t t) { return t >= 1 && t <= 11; }
 inline bool is_known_udp_type(uint8_t t) { return t >= 1 && t <= 4; }
 
-const char* to_string(TcpType t);
-const char* to_string(UdpType t);
-const char* to_string(RejectReason r);
-const char* to_string(LeaveReason r);
-
 // 1 to max name length - printable ASCII characters (no control characters).
 bool valid_name(const std::string& name);
+
+//payloads used by both:
+struct Ping { uint32_t nonce = 0; };
+
+struct PingReturn { uint32_t nonce = 0; };
+
 
 // ---- TCP message payloads ----
 struct TCP_Empty {};  // for messages with no payload (Leave)
@@ -136,11 +138,15 @@ struct TCP_PlayerLeft {
   LeaveReason reason = LeaveReason::Quit; 
 };
 
-struct TCP_Ping { uint32_t nonce = 0; };
-
-struct TCP_PingReturn { uint32_t nonce = 0; };
-
 // ---- UDP message payloads ----
+
+struct UDP_Registration {
+  uint8_t player_id;
+};
+
+struct UDP_RegistrationACK {
+  uint8_t player_id;
+};
 
 struct UDP_InputState {
   Tick tick = 0;

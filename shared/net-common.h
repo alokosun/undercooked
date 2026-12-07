@@ -45,10 +45,16 @@ class SendQueue {
 };
 
 //UDP
+struct Datagram {
+  uint8_t type;
+  short client_id;
+  std::vector<uint8_t> data;
+};
+
 enum class UdpCheck { Ok, TooSmall, TooLarge, UnknownType };
 const char* to_string(UdpCheck c);
 
-void write_udp_header(Buffer_Writer& w, const UdpType& h); //serialize UDP packet header into bytes
-UdpCheck parse_udp_type(const uint8_t* data, size_t len, UdpType& out); //reads and validates header of an incoming UDP packet
+void write_udp_datagram(const uint8_t* data, size_t len, const UdpType& type, short client_id, std::vector<uint8_t>& out); //serialize UDP packet header into bytes
+UdpCheck parse_udp_datagram(const uint8_t* data, size_t len, Datagram& out); //reads and validates header of an incoming UDP packet
 
 #endif

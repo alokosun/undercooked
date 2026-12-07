@@ -371,19 +371,38 @@ bool resolve(const std::string& host, uint16_t port, Address& out) {
     int status = getaddrinfo(host.c_str(), nullptr, &input, &result);
     // if failure, try adding a .local
     if (status != 0 || result == nullptr) {
+        //error report
+        std::cerr << "Failed to resolve hostname: " << host
+                  << "\nError code: " << status
+                  << "\nError: " << gai_strerror(status)
+                  << std::endl;
+
+        //free result if needed
+        if (result != nullptr) {
+            freeaddrinfo(result);
+            result = nullptr;
+        }
+        
+        //try again with .local
         status = getaddrinfo((host + ".local").c_str(), nullptr, &input, &result);
     }
 
-    //handle success
-    if (status == 0 && result != nullptr) {
-        out = sockaddr_to_Address(*(reinterpret_cast<sockaddr_in*>(result->ai_addr)));
-        out.port = port;
-        freeaddrinfo(result);
-        return true;
+    //handle failure:
+    if (status != 0 || result == nullptr) {
+        std::cerr << "Failed to resolve hostname: " << host << ".local"
+                    << "\nError code: " << status
+                    << "\nError: " << gai_strerror(status)
+                    << std::endl;
+
+        if (result != nullptr) freeaddrinfo(result);
+        return false;
     }
 
-    if (result != nullptr) freeaddrinfo(result);
-    return false;
+    //handle success
+    out = sockaddr_to_Address(*(reinterpret_cast<sockaddr_in*>(result->ai_addr)));
+    out.port = port;
+    freeaddrinfo(result);
+    return true;
 }
 
 //converts from Address to properly formatted string. 

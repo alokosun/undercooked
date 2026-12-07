@@ -11,12 +11,20 @@
 #include "serialization.h"
 
 //Ping
-void encode(Buffer_Writer& w, const TCP_Ping& p);
-void decode(Buffer_Reader& r, TCP_Ping& p);
+void encode(Buffer_Writer& w, const Ping& p);
+void decode(Buffer_Reader& r, Ping& p);
 
 //PingReturn
-void encode(Buffer_Writer& w, const TCP_PingReturn& p);
-void decode(Buffer_Reader& w, TCP_PingReturn& p);
+void encode(Buffer_Writer& w, const PingReturn& p);
+void decode(Buffer_Reader& r, PingReturn& p);
+
+//UDP Registration
+void encode(Buffer_Writer& w, const UDP_Registration& R);
+void decode(Buffer_Reader& r, UDP_Registration& R);
+
+//UDP RegistrationACK
+void encode(Buffer_Writer& w, const UDP_RegistrationACK& R);
+void decode(Buffer_Reader& r, UDP_RegistrationACK& R);
 
 //Snapshot
 void encode(Buffer_Writer& w, const UDP_Snapshot& s);

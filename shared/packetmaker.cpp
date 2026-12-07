@@ -1,19 +1,35 @@
 #include "packetmaker.h"
 
 //PING
-void encode(Buffer_Writer& w, const TCP_Ping& p) {
+void encode(Buffer_Writer& w, const Ping& p) {
     w.u32(p.nonce);
 }
-void decode(Buffer_Reader& r, TCP_Ping& p) {
+void decode(Buffer_Reader& r, Ping& p) {
     p.nonce = r.u32();
 }
 
 //PING RETURN
-void encode(Buffer_Writer& w, const TCP_PingReturn& p) {
+void encode(Buffer_Writer& w, const PingReturn& p) {
     w.u32(p.nonce);
 }
-void decode(Buffer_Reader& r, TCP_PingReturn& p) {
+void decode(Buffer_Reader& r, PingReturn& p) {
     p.nonce = r.u32();
+}
+
+//UDP REGISTRATION
+void encode(Buffer_Writer& w, const UDP_Registration& R) {
+    w.u8(R.player_id);
+}
+void decode(Buffer_Reader& r, UDP_Registration& R) {
+    R.player_id = r.u8();
+}
+
+//UDP RegistrationACK
+void encode(Buffer_Writer& w, const UDP_RegistrationACK& R) {
+    w.u8(R.player_id);
+}
+void decode(Buffer_Reader& r, UDP_RegistrationACK& R) {
+    R.player_id = r.u8();
 }
 
 //GAME SNAPSHOT

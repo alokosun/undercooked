@@ -13,14 +13,25 @@
 #include "net-platform.h"
 #include "Settings.h"
 
+#include <queue>
+#include <map>
+
 struct Connection {
     short ID;
     Socket socket;
     Address address;
 
+    //TCP
     FrameAccumulator frames;
     SendQueue queue;
+
+    //UDP
+    std::queue<Datagram> datagrams;
+    Address UDP_address;
+    bool UDP_registered = false;
 };
+
+enum class UDP_ReceiveResult {Received, Discarded, NoData};
 
 const short TCP_ID = -1;
 const short UDP_ID = -2;
@@ -36,34 +47,47 @@ class Network_API {
         short TCP_connect_with_client(); //connects to client. Returns client ID.
         bool TCP_connect_to_server(const std::string& hostname);
         bool next_TCP_message(Frame& F, short client_id = INVALID_ID);
-        bool send_Ping(short client_id = INVALID_ID);
-        bool send_PingReturn(short client_id = INVALID_ID);
+        bool send_TCP_Ping(short client_id = INVALID_ID);
+        bool send_TCP_PingReturn(short client_id = INVALID_ID);
+
+        bool next_UDP_message(Datagram& D, short client_id = INVALID_ID);
+        bool send_UDP_Ping(short client_id = INVALID_ID);
+        bool send_UDP_PingReturn(short client_id = INVALID_ID);
+        bool send_UDP_Registration();
+        bool send_UDP_RegistrationACK(short client_id = INVALID_ID);
         
+        bool remove_client(LeaveReason reason, short client_id = INVALID_ID);
+        bool client_removed(short client_id = INVALID_ID, LeaveReason* reason = nullptr);
         void close();
 
-        //to become private eventually
-        int receive_TCP_stream(Connection& con); //returns bytes received
-        int flush_TCP_queue(Connection& con); //returns bytes sent
     private:
         //self sockets
         Connection TCP;
         Connection UDP;
         //client list (for server use) 
         std::vector<Connection> clients;
+        std::map<short, LeaveReason> departed_clients;
         Address server;
 
         bool host;
+        short id; //client only
+        bool UDP_registered; //client only
         bool valid;
 
-        //DEBUG
-        bool outttt = false;
+        short id_counter = 0;
 
         bool TCP_queue(TcpType type, const uint8_t* buffer, size_t len, short client_id = INVALID_ID);
+        int receive_TCP_stream(Connection& con); //returns bytes received
+        int flush_TCP_queue(Connection& con); //returns bytes sent
+
+        bool UDP_send(UdpType type, const uint8_t* buffer, size_t len, short client_id = INVALID_ID);
+        UDP_ReceiveResult UDP_receive(); //Receives a packet and adds it to the correct client's datagrams
+
         short find_client(short client_id); //returns index of client
+        bool remove_client_index(LeaveReason reason, short index);
 };
 
 //uint8_t* broadcast_snapshot(const OrderSnapshot& s);
-
 UDP_OrderSnapshot to_protocol (const OrderSnapshot& s);
 OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
 

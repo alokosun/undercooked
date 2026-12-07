@@ -39,23 +39,44 @@ Network_API::Network_API(bool host_) {
 
         //set to nonblocking socket
         if (!set_nonblocking(TCP.socket)) {
-            std::cerr << "Setting socket nonblocking failed\n";
+            std::cerr << "Setting TCP socket nonblocking failed\n";
             close();
             return;
         }
     }
 
-    //TODO: UDP SOCKET CREATION
+    //Create UDP socket
+    UDP.ID = UDP_ID;
+    UDP.socket = udp_create();
+    if (!valid_socket(UDP.socket)) {
+        std::cerr << "Error creating UDP Socket" << std::endl;
+        close();
+        return;
+    }
 
-    //TODO: bind UDP socket
+    //bind UDP socket (host only)
+    if (host) {
+        if (!bind_port(UDP.socket, UDP_PORT)) {
+            std::cerr << "Error binding UDP Port" << std::endl;
+            close();
+            return;
+        }
+    }
+
+    //set UDP socket to nonblocking
+    if (!set_nonblocking(UDP.socket)) {
+        std::cerr << "Setting UDP socket nonblocking failed" << std::endl;
+        close();
+        return;
+    }
 
     valid = true;
-
 }
 
 void Network_API::update(std::vector<int>& clients_with_messages) {
     //poll items and ensure things are readable and writable
     std::vector<PollItem> items;
+
     if (!host) { //client only listens via TCP
         PollItem p {};
         p.socket = TCP.socket;
@@ -109,12 +130,21 @@ void Network_API::update(std::vector<int>& clients_with_messages) {
         unsigned int i = 0;
         while (i < clients.size()) {
             if (!valid_socket(clients[i].socket)) {
-                std::cout << "Removing client at address " << clients[i].address.to_string() << std::endl;
-                clients.erase(clients.begin() + i);
+                remove_client_index(LeaveReason::ConnectionLost, i);
                 continue;
             }
             i++;
         }
+    }
+
+    //receive all available UDP packets up until there is nothing to receive
+    while (true) {
+        if (UDP_receive() == UDP_ReceiveResult::NoData)
+            break;
+    }
+
+    if (!host && !UDP_registered) {
+        send_UDP_Registration();
     }
 
 }
@@ -139,7 +169,10 @@ short Network_API::TCP_connect_with_client() {
         return INVALID_ID;
     }
 
-    con.ID = clients.size();
+    //set id
+    con.ID = id_counter;
+    id_counter++;
+
     clients.push_back(con);
 
     std::cout << "Connected to " << con.address.to_string() << "\n";
@@ -149,11 +182,22 @@ short Network_API::TCP_connect_with_client() {
 bool Network_API::TCP_connect_to_server(const std::string& hostname) {
     if (host) return false;
 
+    std::cout << "HOSTNAME: " << hostname << std::endl;
+
     if (!resolve(hostname, TCP_PORT, server)) {
-        std::cerr << "Resolving hostname failed" << std::endl;
+        std::cerr << "Resolving TCP hostname failed" << std::endl;
         return false;
     }
-    std::cout << "Resolved hostname to: " << server.to_string() << "\n";
+    std::cout << "Resolved TCP hostname to: " << server.to_string() << "\n";
+
+    std::cout << "HOSTNAME: " << hostname << std::endl;
+
+    if (!resolve(hostname, UDP_PORT, UDP.UDP_address)) {
+        std::cerr << "Resolving UDP hostname failed. Current address:" << UDP.UDP_address.to_string() << std::endl;
+        return false;   
+    }
+
+    std::cout << "Resolve UDP hostname to " << UDP.UDP_address.to_string() << std::endl;
 
     IoResult connection = connect_to(TCP.socket, server);
 
@@ -164,6 +208,9 @@ bool Network_API::TCP_connect_to_server(const std::string& hostname) {
     }
 
     std::cout << "Connected to host\n";
+
+    send_UDP_Registration();
+
     return true;
 }
 
@@ -187,22 +234,93 @@ bool Network_API::next_TCP_message(Frame& F, short client_id) {
     return true;
 }
 
-bool Network_API::send_Ping(short client_id) {
+bool Network_API::send_TCP_Ping(short client_id) {
     size_t packet_size = 10;
     uint8_t buffer[packet_size];
     Buffer_Writer W = Buffer_Writer(buffer, packet_size);
-    TCP_Ping p {};
+    Ping p {};
     encode(W, p);
     return TCP_queue(TcpType::Ping, buffer, W.size(), client_id);
 }
 
-bool Network_API::send_PingReturn(short client_id) {
+bool Network_API::send_TCP_PingReturn(short client_id) {
     size_t packet_size = 10;
     uint8_t buffer[packet_size];
     Buffer_Writer W = Buffer_Writer(buffer, packet_size);
-    TCP_PingReturn p {};
+    PingReturn p {};
     encode(W, p);
     return TCP_queue(TcpType::PingReturn, buffer, W.size(), client_id);
+}
+
+bool Network_API::next_UDP_message(Datagram& D, short client_id) {
+    //set target
+    Connection* target = &UDP;
+    if (host) { //host means target is a specific client
+        short index = find_client(client_id);
+        if (index < 0) return false;
+        target = &clients[index];
+    }
+
+    if (target->datagrams.empty()) return false; //check for no UDP messages
+    //obtain message
+    else {
+        D = target->datagrams.front();
+        target->datagrams.pop();
+        return true;
+    }
+
+}
+
+bool Network_API::send_UDP_Ping(short client_id) {
+    size_t packet_size = 10;
+    uint8_t buffer[packet_size];
+    Buffer_Writer W = Buffer_Writer(buffer, packet_size);
+    Ping p {};
+    encode(W, p);
+    return UDP_send(UdpType::Ping, buffer, W.size(), client_id);
+}
+
+bool Network_API::send_UDP_PingReturn(short client_id) {
+    size_t packet_size = 10;
+    uint8_t buffer[packet_size];
+    Buffer_Writer W = Buffer_Writer(buffer, packet_size);
+    PingReturn p {};
+    encode(W, p);
+    return UDP_send(UdpType::PingReturn, buffer, W.size(), client_id);
+}
+
+bool Network_API::send_UDP_Registration() {
+    if (host) return false; //client only
+
+    size_t len = 10;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    UDP_Registration R = {static_cast<uint8_t>(id)};
+    encode(w, R);
+    return UDP_send(UdpType::Registration, buffer, w.size());
+}
+
+bool Network_API::send_UDP_RegistrationACK(short client_id) {
+    if (!host) return false; //host only
+
+    size_t len = 10;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    UDP_RegistrationACK R = {static_cast<uint8_t>(client_id)};
+    encode(w, R);
+    return UDP_send(UdpType::Registration_ACK, buffer, w.size(), client_id);
+}
+
+bool Network_API::remove_client(LeaveReason reason, short client_id) {
+    short index = find_client(client_id);
+    if (index < 0) return false;
+    return remove_client_index(reason, index);
+}
+
+bool Network_API::client_removed(short client_id, LeaveReason* reason) {
+    if (departed_clients.find(client_id) == departed_clients.end())  return false;
+    if (reason) *reason = departed_clients[client_id];
+    return true;
 }
 
 void Network_API::close() {
@@ -275,6 +393,110 @@ bool Network_API::TCP_queue(TcpType type, const uint8_t* buffer, size_t len, sho
     return true;
 }
 
+bool Network_API::UDP_send(UdpType type, const uint8_t* buffer, size_t len, short client_id) {
+    Connection* con = &UDP;
+    if (host) { //host activities
+        //handle broadcast
+        if (client_id == BROADCAST) {
+            bool out = true;
+            for (unsigned int i = 0; i < clients.size(); i++) {
+                out = out && UDP_send(type, buffer, len, clients[i].ID);
+            }
+            return out;
+        }
+        
+        //find client index
+        short index = find_client(client_id);
+        if (index < 0) return false;
+        con = &clients[index];
+    }
+
+    std::vector<uint8_t> datagram;
+    write_udp_datagram(buffer, len, type, id, datagram);
+
+    IoResult R = udp_send(
+        UDP.socket,
+        con->UDP_address,
+        datagram.data(),
+        datagram.size()
+    );
+
+    if (R.result != Result::Ok) {
+        std::cerr << "Failed to send UDP Datagram to address " << con->address.to_string() << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+UDP_ReceiveResult Network_API::UDP_receive() {
+    //receive packet
+    uint8_t buffer[MAX_UDP_SIZE];
+    size_t len = MAX_UDP_SIZE;
+    Address ad;
+    IoResult R = udp_recv(
+        UDP.socket,
+        buffer,
+        len,
+        &ad
+    ); 
+
+    //handle would block
+    if (R.result == Result::WouldBlock) return UDP_ReceiveResult::NoData;
+
+    //handle failures
+    if ((R.result != Result::Ok) || R.bytes < 0) {
+        std::cerr << "Receiving UDP datagram failed" << std::endl;
+        return UDP_ReceiveResult::Discarded;
+    }
+
+    //parse through datagram
+    Datagram D;
+    UdpCheck check = parse_udp_datagram(buffer, R.bytes, D);
+    if (check != UdpCheck::Ok) {
+        std::cerr << "Error with received UDP datagram: " << to_string(check) << std::endl;
+        return UDP_ReceiveResult::Discarded;
+    }
+
+    //handle Registration datagrams
+    if (host && D.type == static_cast<uint8_t>(UdpType::Registration)) {
+        Buffer_Reader R = Buffer_Reader(D.data.data(), D.data.size());
+        UDP_Registration r {};
+        decode(R, r);
+        int index = find_client(r.player_id);
+        if (index < 0) {
+            std::cerr << "Registration id received that does not match an existing player" << std::endl;
+            return UDP_ReceiveResult::Discarded;
+        }
+        clients[index].UDP_address = ad;
+        clients[index].UDP_registered = true;
+        send_UDP_RegistrationACK(clients[index].ID);
+        return UDP_ReceiveResult::Received;
+    }
+
+    //handle RegistrationACK
+    if (!host && D.type == static_cast<uint8_t>(UdpType::Registration_ACK)) {
+        Buffer_Reader R = Buffer_Reader(D.data.data(), D.data.size());
+        UDP_RegistrationACK r {};
+        decode(R, r);
+        if (r.player_id != id) {
+            std::cerr << "id received from server does NOT match internal id" << std::endl;
+            return UDP_ReceiveResult::Discarded;
+        }
+        UDP_registered = true;
+        return UDP_ReceiveResult::Received;
+    }
+
+    //decide where datagram go
+    if (!host) UDP.datagrams.push(D); //client -> goes to UDP
+    else { //host... must get packaged with a client
+        int index = find_client(D.client_id);
+        if (index < 0) return UDP_ReceiveResult::Discarded;
+        clients[index].datagrams.push(D);
+    }
+    return UDP_ReceiveResult::Received;
+}
+
 short Network_API::find_client(short client_id) {
     if (client_id == INVALID_ID) return -1;
     for (unsigned int i = 0; i < clients.size(); i++) {
@@ -284,6 +506,13 @@ short Network_API::find_client(short client_id) {
     }
     std::cerr << "Invalid client ID" << std::endl;
     return -1;
+}
+
+bool Network_API::remove_client_index(LeaveReason reason, short index) {
+    std::cout << "Removing client at address " << clients[index].address.to_string() << " for reason" << to_string(reason) << std::endl;
+    departed_clients[index] = reason;
+    clients.erase(clients.begin() + index);
+    return true;
 }
 
 /*

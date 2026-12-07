@@ -5,6 +5,7 @@
 
 #include "Item.h"
 #include "net-common.h"
+#include "protocol.h"
 
 /*
 Mildly batshit number of to_string functions. For debugging usage.
@@ -18,5 +19,10 @@ std::string to_string(const StationSnapshot& s);
 std::string to_string(const OrderSnapshot& s);
 std::string to_string(const GameSnapshot& s);
 std::string to_string(const Status& s);
+
+std::string to_string(TcpType t);
+std::string to_string(UdpType t);
+std::string to_string(RejectReason r);
+std::string to_string(LeaveReason r);
 
 #endif
