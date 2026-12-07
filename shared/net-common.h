@@ -45,17 +45,10 @@ class SendQueue {
 };
 
 //UDP
-struct UdpHeader {
-  UdpType type = UdpType::Input;
-  uint16_t seq = 0;   // sender's packet counter
-  uint16_t ack = 0;   // newest seq received from the other side
-  PlayerId player_id = InvalidPlayer;
-};
-
-enum class UdpCheck { Ok, TooSmall, TooLarge, BadProtocolId, UnknownType };
+enum class UdpCheck { Ok, TooSmall, TooLarge, UnknownType };
 const char* to_string(UdpCheck c);
 
-void write_udp_header(Buffer_Writer& w, const UdpHeader& h); //serialize UDP packet header into bytes
-UdpCheck parse_udp_header(const uint8_t* data, size_t len, UdpHeader& out); //reads and validates header of an incoming UDP packet
+void write_udp_header(Buffer_Writer& w, const UdpType& h); //serialize UDP packet header into bytes
+UdpCheck parse_udp_type(const uint8_t* data, size_t len, UdpType& out); //reads and validates header of an incoming UDP packet
 
 #endif

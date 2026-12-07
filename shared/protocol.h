@@ -46,12 +46,12 @@ using Tick = uint32_t;
 const PlayerId InvalidPlayer = 0xFF;
 
 enum class TcpType : uint8_t {
-  Hello = 1, Welcome = 2, Reject = 3, LobbyState = 4, Ready = 5, ChooseChef = 6,
-  Start = 7, Leave = 8, PlayerLeft = 9, Ping = 10, PingReturn = 11, None = 12
+  Hello = 1, Welcome = 2, Reject = 3, LobbyState = 4, Ready = 5,
+  Start = 7, Leave = 8, PlayerLeft = 9, Ping = 10, PingReturn = 11
 };
 
 enum class UdpType : uint8_t { 
-  UdpHello = 1, UdpAck = 2, Input = 3, Snapshot = 4 
+  Input = 0, Snapshot = 1, Ping = 2, PingReturn = 3
 };
 
 enum class RejectReason : uint8_t {
@@ -90,7 +90,7 @@ struct TCP_Empty {};  // for messages with no payload (Leave)
 
 struct TCP_Hello { 
   uint32_t version = PROTOCOL_VERSION; 
-  std::string name; 
+  std::string name;
 };
 
 struct TCP_Welcome { 
@@ -141,9 +141,6 @@ struct TCP_Ping { uint32_t nonce = 0; };
 struct TCP_PingReturn { uint32_t nonce = 0; };
 
 // ---- UDP message payloads ----
-struct UDP_Hello { Token token = 0; };
-
-struct UDP_Ack { PlayerId player_id = InvalidPlayer; };
 
 struct UDP_InputState {
   Tick tick = 0;

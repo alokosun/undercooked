@@ -94,11 +94,26 @@ const char* to_string(UdpCheck c) {
     case UdpCheck::Ok: return "Ok";
     case UdpCheck::TooSmall: return "TooSmall";
     case UdpCheck::TooLarge: return "TooLarge";
-    case UdpCheck::BadProtocolId: return "BadProtocolId";
     case UdpCheck::UnknownType: return "UnknownType";
   }
   return "?";
 }
 
-void write_udp_header(Buffer_Writer& w, const UdpHeader& h);
-UdpCheck parse_udp_header(const uint8_t* data, size_t len, UdpHeader& out);
+//Writes UDP Header
+void write_udp_header(Buffer_Writer& w, const UdpType& type) {
+  w.u8(uint8_t(type));
+}
+
+//basic UDP Error checking and returns type
+UdpCheck parse_udp_type(const uint8_t* data, size_t len, UdpType& type_out) {
+  //size checks
+  if (len < 1) return UdpCheck::TooSmall;
+  if (len > MAX_UDP_SIZE) return UdpCheck::TooLarge;
+
+  //check type
+  uint8_t type = data[0];
+  if (!is_known_udp_type(type)) return UdpCheck::UnknownType;
+
+  type_out = static_cast<UdpType>(type);
+  return UdpCheck::Ok;
+}
