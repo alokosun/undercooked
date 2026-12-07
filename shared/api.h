@@ -36,9 +36,25 @@ class Network_API {
         short TCP_connect_with_client(); //connects to client. Returns client ID.
         bool TCP_connect_to_server(const std::string& hostname);
         bool next_TCP_message(Frame& F, short client_id = INVALID_ID);
+
+        //TCP MESSAGES
+        //pings
         bool send_Ping(short client_id = INVALID_ID);
         bool send_PingReturn(short client_id = INVALID_ID);
+        //Lobby joining
+        bool send_Hello(const std::string& name); //first message from client to server
+        bool send_Welcome(short client_id = INVALID_ID, uint8_t id); //server reply to Hello
+        bool send_Reject(short client_id = INVALID_ID, RejectReason reason); //another valid server reply to Hello
+        //Lobby handling
+        bool send_LobbyState(short client_id = INVALID_ID); //broadcast on every change
+        bool send_Ready(bool ready); //client tells server they are ready to play
+        bool send_Start(short client_id = INVALID_ID, Map map); //Start Game!! contains map info
+        //handle player departure
+        bool send_Leave(); //client departure
+        bool send_PlayerLeft(short client_id = INVALID_ID); //broadcast that a player has left
         
+        //TODO: UDP MESSAGES
+
         void close();
 
         //to become private eventually

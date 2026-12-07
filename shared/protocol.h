@@ -8,12 +8,12 @@
 //  Hello       C->S  u32 version, str name                        first message
 //  Welcome     S->C  u8 id, u64 token, u16 udp_port, u8 tick_rate reply to Hello
 //  Reject      S->C  u8 reason                                    then server closes
-//  LobbyState  S->C  u8 level, u8 n, n * (id,name,ready,chef)     on every change
+//  LobbyState  S->C  u8 level, u8 n, n * (id,name,ready)          on every change
 //  Ready       C->S  bool ready
 //  Start       S->C  u8 w, u8 h, w*h tiles, u8 n, n*(id,x,y), u32 start_tick
 //  Leave       C->S  (empty)                                      clean quit
 //  PlayerLeft  S->C  u8 id, u8 reason
-//  Ping/PingReturn   both  u32 nonce                                    heartbeat / RTT
+//  Ping/PingReturn   both  u32 nonce                              heartbeat / RTT
 //
 // UDP game channel. Packet = [UdpHeader (10 bytes)][payload]. Loss is expected.
 //

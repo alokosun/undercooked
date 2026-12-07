@@ -205,6 +205,20 @@ bool Network_API::send_PingReturn(short client_id) {
     return TCP_queue(TcpType::PingReturn, buffer, W.size(), client_id);
 }
 
+bool Network_API::send_Hello(const std::string& name) {
+    if (host) return false; //client only message
+    TCP_Hello message {};
+    message.name = name;
+
+    size_t packet_size = 20;
+    uint8_t buffer[packet_size];
+    Buffer_Writer W = Buffer_Writer(buffer, packet_size);
+
+    //encode(W, message); //NOT AN IMPLEMENTED FUNCTION YET
+    //return TCP_queue(TcpType::Hello, buffer, W.size());
+    return false; 
+}
+
 void Network_API::close() {
     close_socket(TCP.socket);
     close_socket(UDP.socket);
