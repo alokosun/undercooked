@@ -95,8 +95,8 @@ Socket accept_client(Socket& listener, Address* peer, Result* res); //Accepts in
 IoResult connect_to(Socket& s, const Address& addr); //initiates TCP connection to remote address
 
 //UDP COMMUNICATION
-IoResult udp_send(Socket& s, const void* data, size_t len, const Address& to); //sends UDP datagram to address/port
-IoResult udp_recv(Socket& s, void* buf, size_t cap, Address* from); //receives UDP datagram and identifies sender
+IoResult udp_send(Socket& s, const Address& address, const uint8_t* buffer, size_t len); //sends UDP datagram to address/port
+IoResult udp_recv(Socket& s, uint8_t* buffer, size_t len, Address* address = nullptr); //receives UDP datagram and identifies sender
 
 //UTILITIES
 bool resolve(const std::string& host, uint16_t port, Address& out); //resolves hostname to address

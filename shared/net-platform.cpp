@@ -47,16 +47,42 @@ void platform_shutdown() {
 //SOCKET MANAGEMENT
 //makes ipv4 TCP socket
 Socket tcp_create() {
-    //DIFFERENT FOR WINDOWS
     Socket s = socket(
         AF_INET, //ipv4
         SOCK_STREAM, //TCP socket
-        0 //id maybe?
+        0 //probably flags
     );
     return s;
 }
 
-Socket udp_create(); //makes a UDP socket
+//makes a UDP socket
+Socket udp_create() {
+    Socket s = socket(
+        AF_INET, //ipv4
+        SOCK_DGRAM, //datagram based messages
+        IPPROTO_UDP //UDP datagrams
+    );
+
+    #ifdef _WIN32 //windows specific crap. without this, recvfrom fails via WSAECONNRESET
+        if (valid_socket(s)) {
+            DWORD bytes = 0;
+            BOOL off = FALSE;
+            WSAIoctl(
+                s, //socket
+                SIO_UDP_CONNRESET, //Winsock control code that toggles the setting
+                &off, //pointer to BOOL
+                sizeof(off), //size of BOOL
+                nullptr, //unused
+                0, //unused
+                &bytes, //reqiured Winsock parameter (it'll be 0)
+                nullptr, //unused
+                nullptr //unused
+            );
+        }
+    #endif
+    
+    return s;
+}
 
 //assigns IP address and port to a socket
 //binds socket to ipv4 on any interface at specified port
@@ -289,8 +315,49 @@ IoResult connect_to(Socket& s, const Address& addr) {
 }
 
 //UDP COMMUNICATION
-IoResult udp_send(Socket& s, const void* data, size_t len, const Address& to); //sends UDP datagram to address/port
-IoResult udp_recv(Socket& s, void* buf, size_t cap, Address* from); //receives UDP datagram and identifies sender
+//sends UDP datagram to address/port
+IoResult udp_send(Socket& s, const Address& address, const uint8_t* buffer, size_t len) {
+    sockaddr_in sock = Address_to_sockaddr(address);
+    int bytes_sent = static_cast<int>(sendto(
+        s, //socket 
+        buffer, //data
+        static_cast<int>(len), //length of data
+        0, //flags. Hint: there are none
+        reinterpret_cast<sockaddr*>(&sock), //sockaddr
+        sizeof(sock) //size of sockaddr
+    )); //returns number of bytes sent
+    if (bytes_sent < 0) return fail_result(true); //fail condition
+
+    //package into IoResult
+    IoResult r {};
+    r.result = Result::Ok;
+    r.bytes = bytes_sent;
+    return r;
+}
+
+//receives UDP datagram and identifies sender
+IoResult udp_recv(Socket& s, uint8_t* buffer, size_t len, Address* address) {
+    sockaddr_in sock;
+    SocketLength sock_len = sizeof(sock);
+    std::memset(&sock, 0, sizeof(sock)); //initializes memory to 0
+    int bytes_received = static_cast<int>(recvfrom(
+        s, // socket
+        buffer, //data
+        static_cast<int>(len), //data length
+        0, //flag
+        reinterpret_cast<sockaddr*>(&sock), //sockaddr
+        &sock_len //length
+    )); //returns bytes received
+
+    if (bytes_received < 0) return fail_result(true); //fail condition
+    if (address) *address = sockaddr_to_Address(sock); //convert address if there is one
+
+    //package result
+    IoResult r;
+    r.result = Result::Ok;
+    r.bytes = bytes_received;
+    return r;
+}
 
 //UTILITIES
 //resolves hostname to ip address using inbuilt mDNS
