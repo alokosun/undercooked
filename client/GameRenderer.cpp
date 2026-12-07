@@ -157,6 +157,7 @@ void GameRenderer::render(
 )
 {
     drawMap(window);
+    drawStationItems(window, snapshot);
     drawPlayers(window, snapshot);
     drawOrderCards(window, snapshot);
     drawHUD(window, snapshot);
@@ -1045,6 +1046,12 @@ void GameRenderer::drawPlayer(
         player,
         visualPosition
     );
+
+    drawPlayerAction(
+        window,
+        player,
+        visualPosition
+    );
 }
 
 
@@ -1063,6 +1070,7 @@ void GameRenderer::drawHeldItem(
     drawItem(
         window,
         player.heldItemType,
+        player.heldItemState,
         visualPosition.x +
             TILE_SIZE / 2.0f,
         visualPosition.y - 7.0f
@@ -1073,6 +1081,7 @@ void GameRenderer::drawHeldItem(
 void GameRenderer::drawItem(
     sf::RenderWindow& window,
     ItemType type,
+    ItemState state,
     float x,
     float y
 )
@@ -1081,154 +1090,347 @@ void GameRenderer::drawItem(
     {
         case ItemType::Lettuce:
         {
-            sf::CircleShape lettuce(10.0f);
-
-            lettuce.setOrigin(
-                10.0f,
-                10.0f
-            );
-
-            lettuce.setPosition(x, y);
-
-            lettuce.setFillColor(
-                sf::Color(80, 190, 75)
-            );
-
-            lettuce.setOutlineThickness(2.0f);
-            lettuce.setOutlineColor(
-                sf::Color(45, 120, 45)
-            );
-
-            window.draw(lettuce);
-
+            if (state == ItemState::Chopped)
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    sf::CircleShape piece(4.0f);
+                    piece.setOrigin(4.0f, 4.0f);
+                    piece.setPosition(
+                        x + static_cast<float>((i % 3) - 1) * 7.0f,
+                        y + static_cast<float>((i / 3) * 7 - 3)
+                    );
+                    piece.setFillColor(sf::Color(95, 205, 80));
+                    piece.setOutlineThickness(1.0f);
+                    piece.setOutlineColor(sf::Color(45, 120, 45));
+                    window.draw(piece);
+                }
+            }
+            else
+            {
+                sf::CircleShape lettuce(10.0f);
+                lettuce.setOrigin(10.0f, 10.0f);
+                lettuce.setPosition(x, y);
+                lettuce.setFillColor(sf::Color(80, 190, 75));
+                lettuce.setOutlineThickness(2.0f);
+                lettuce.setOutlineColor(sf::Color(45, 120, 45));
+                window.draw(lettuce);
+            }
             break;
         }
-
 
         case ItemType::Tomato:
         {
-            sf::CircleShape tomato(10.0f);
+            if (state == ItemState::Chopped)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    sf::CircleShape slice(6.0f);
+                    slice.setOrigin(6.0f, 6.0f);
+                    slice.setScale(1.0f, 0.45f);
+                    slice.setPosition(
+                        x + static_cast<float>(i - 1) * 8.0f,
+                        y + static_cast<float>((i % 2) * 4)
+                    );
+                    slice.setFillColor(sf::Color(235, 70, 60));
+                    slice.setOutlineThickness(1.5f);
+                    slice.setOutlineColor(sf::Color(145, 35, 35));
+                    window.draw(slice);
+                }
+            }
+            else
+            {
+                sf::CircleShape tomato(10.0f);
+                tomato.setOrigin(10.0f, 10.0f);
+                tomato.setPosition(x, y);
+                tomato.setFillColor(sf::Color(225, 60, 55));
+                tomato.setOutlineThickness(2.0f);
+                tomato.setOutlineColor(sf::Color(145, 35, 35));
+                window.draw(tomato);
 
-            tomato.setOrigin(
-                10.0f,
-                10.0f
-            );
-
-            tomato.setPosition(x, y);
-
-            tomato.setFillColor(
-                sf::Color(225, 60, 55)
-            );
-
-            tomato.setOutlineThickness(2.0f);
-            tomato.setOutlineColor(
-                sf::Color(145, 35, 35)
-            );
-
-            window.draw(tomato);
-
-            sf::CircleShape stem(3.0f);
-
-            stem.setOrigin(
-                3.0f,
-                3.0f
-            );
-
-            stem.setPosition(
-                x,
-                y - 8.0f
-            );
-
-            stem.setFillColor(
-                sf::Color(60, 150, 55)
-            );
-
-            window.draw(stem);
-
+                sf::CircleShape stem(3.0f);
+                stem.setOrigin(3.0f, 3.0f);
+                stem.setPosition(x, y - 8.0f);
+                stem.setFillColor(sf::Color(60, 150, 55));
+                window.draw(stem);
+            }
             break;
         }
-
 
         case ItemType::Bun:
         {
             sf::CircleShape bun(11.0f);
-
-            bun.setOrigin(
-                11.0f,
-                11.0f
-            );
-
-            bun.setScale(
-                1.2f,
-                0.7f
-            );
-
+            bun.setOrigin(11.0f, 11.0f);
+            bun.setScale(1.2f, 0.7f);
             bun.setPosition(x, y);
-
-            bun.setFillColor(
-                sf::Color(220, 170, 90)
-            );
-
+            bun.setFillColor(sf::Color(220, 170, 90));
+            bun.setOutlineThickness(1.5f);
+            bun.setOutlineColor(sf::Color(150, 105, 55));
             window.draw(bun);
-
             break;
         }
-
 
         case ItemType::Patty:
         {
             sf::CircleShape patty(10.0f);
-
-            patty.setOrigin(
-                10.0f,
-                10.0f
-            );
-
-            patty.setScale(
-                1.2f,
-                0.55f
-            );
-
+            patty.setOrigin(10.0f, 10.0f);
+            patty.setScale(1.2f, 0.55f);
             patty.setPosition(x, y);
 
-            patty.setFillColor(
-                sf::Color(95, 55, 35)
-            );
+            if (state == ItemState::Raw)
+            {
+                patty.setFillColor(sf::Color(175, 95, 85));
+            }
+            else if (state == ItemState::Chopped)
+            {
+                patty.setFillColor(sf::Color(145, 75, 65));
+            }
+            else if (state == ItemState::Cooking)
+            {
+                patty.setFillColor(sf::Color(125, 70, 40));
+                patty.setOutlineThickness(3.0f);
+                patty.setOutlineColor(sf::Color(245, 150, 45));
+            }
+            else
+            {
+                patty.setFillColor(sf::Color(75, 42, 28));
+                patty.setOutlineThickness(2.0f);
+                patty.setOutlineColor(sf::Color(40, 25, 18));
+            }
 
             window.draw(patty);
-
             break;
         }
-
 
         case ItemType::Plate:
         {
             sf::CircleShape plate(11.0f);
-
-            plate.setOrigin(
-                11.0f,
-                11.0f
-            );
-
+            plate.setOrigin(11.0f, 11.0f);
             plate.setPosition(x, y);
-
-            plate.setFillColor(
-                sf::Color(245, 245, 240)
-            );
-
+            plate.setFillColor(sf::Color(245, 245, 240));
             plate.setOutlineThickness(2.0f);
-            plate.setOutlineColor(
-                sf::Color(160, 165, 170)
-            );
-
+            plate.setOutlineColor(sf::Color(160, 165, 170));
             window.draw(plate);
-
             break;
         }
-
 
         case ItemType::None:
         default:
             break;
+    }
+}
+
+
+bool GameRenderer::stationPosition(
+    int stationId,
+    int& x,
+    int& y
+) const
+{
+    switch (stationId)
+    {
+        case 1: x = 2; y = 2; return true;
+        case 2: x = 4; y = 2; return true;
+        case 3: x = 6; y = 2; return true;
+        case 4: x = 6; y = 4; return true;
+        case 5: x = 7; y = 4; return true;
+        case 6: x = 3; y = 2; return true;
+        case 7: x = 7; y = 2; return true;
+        case 8: x = 2; y = 4; return true;
+        case 9: x = 4; y = 4; return true;
+        default: return false;
+    }
+}
+
+
+void GameRenderer::drawStationItems(
+    sf::RenderWindow& window,
+    const GameSnapshot& snapshot
+)
+{
+    for (int i = 0;
+         i < snapshot.stationCount && i < MAX_STATIONS;
+         i++)
+    {
+        const StationSnapshot& station =
+            snapshot.stations[i];
+
+        if (!station.occupied)
+        {
+            continue;
+        }
+
+        int tileX = 0;
+        int tileY = 0;
+
+        if (!stationPosition(
+                station.stationId,
+                tileX,
+                tileY))
+        {
+            continue;
+        }
+
+        float centerX =
+            tileX * TILE_SIZE + TILE_SIZE / 2.0f;
+        float centerY =
+            tileY * TILE_SIZE + TILE_SIZE / 2.0f - 3.0f;
+
+        drawItem(
+            window,
+            station.itemType,
+            station.itemState,
+            centerX,
+            centerY
+        );
+
+        if (station.itemState == ItemState::Cooking)
+        {
+            const float barWidth = 44.0f;
+            const float barHeight = 6.0f;
+            float progress =
+                1.0f -
+                static_cast<float>(station.cookingTimeRemaining) / 5.0f;
+
+            if (progress < 0.0f) progress = 0.0f;
+            if (progress > 1.0f) progress = 1.0f;
+
+            sf::RectangleShape barBack(
+                sf::Vector2f(barWidth, barHeight)
+            );
+            barBack.setPosition(
+                centerX - barWidth / 2.0f,
+                tileY * TILE_SIZE + 5.0f
+            );
+            barBack.setFillColor(sf::Color(45, 45, 45));
+            window.draw(barBack);
+
+            sf::RectangleShape barFill(
+                sf::Vector2f(barWidth * progress, barHeight)
+            );
+            barFill.setPosition(
+                centerX - barWidth / 2.0f,
+                tileY * TILE_SIZE + 5.0f
+            );
+            barFill.setFillColor(sf::Color(245, 150, 45));
+            window.draw(barFill);
+
+            if (fontLoaded)
+            {
+                sf::Text cookingText;
+                cookingText.setFont(font);
+                cookingText.setCharacterSize(12);
+                cookingText.setStyle(sf::Text::Bold);
+                cookingText.setFillColor(sf::Color::White);
+                cookingText.setString(
+                    "COOKING " +
+                    std::to_string(station.cookingTimeRemaining) +
+                    "s"
+                );
+                cookingText.setPosition(
+                    centerX - 32.0f,
+                    tileY * TILE_SIZE - 12.0f
+                );
+                window.draw(cookingText);
+            }
+        }
+        else if (station.itemState == ItemState::Cooked &&
+                 station.stationId == 3 &&
+                 fontLoaded)
+        {
+            sf::Text readyText;
+            readyText.setFont(font);
+            readyText.setCharacterSize(13);
+            readyText.setStyle(sf::Text::Bold);
+            readyText.setFillColor(sf::Color(255, 230, 80));
+            readyText.setString("READY!");
+            readyText.setPosition(
+                centerX - 23.0f,
+                tileY * TILE_SIZE - 12.0f
+            );
+            window.draw(readyText);
+        }
+    }
+}
+
+
+void GameRenderer::drawPlayerAction(
+    sf::RenderWindow& window,
+    const PlayerSnapshot& player,
+    const sf::Vector2f& visualPosition
+)
+{
+    if (player.currentAction == PlayerAction::Idle)
+    {
+        return;
+    }
+
+    std::string label;
+    float duration = 0.5f;
+
+    switch (player.currentAction)
+    {
+        case PlayerAction::PickingUp:
+            label = "PICKING UP";
+            duration = 0.25f;
+            break;
+        case PlayerAction::Dropping:
+            label = "DROPPING";
+            duration = 0.25f;
+            break;
+        case PlayerAction::Chopping:
+            label = "CHOPPING";
+            duration = 0.5f;
+            break;
+        case PlayerAction::Cooking:
+            label = "STARTING COOK";
+            duration = 0.5f;
+            break;
+        case PlayerAction::Plating:
+            label = "PLATING";
+            duration = 0.35f;
+            break;
+        case PlayerAction::Serving:
+            label = "SERVING";
+            duration = 0.5f;
+            break;
+        case PlayerAction::Idle:
+        default:
+            return;
+    }
+
+    float progress =
+        1.0f - player.actionTimeRemaining / duration;
+
+    if (progress < 0.0f) progress = 0.0f;
+    if (progress > 1.0f) progress = 1.0f;
+
+    float x = visualPosition.x + 8.0f;
+    float y = visualPosition.y - 22.0f;
+
+    sf::RectangleShape background(
+        sf::Vector2f(48.0f, 6.0f)
+    );
+    background.setPosition(x, y);
+    background.setFillColor(sf::Color(40, 40, 40));
+    window.draw(background);
+
+    sf::RectangleShape fill(
+        sf::Vector2f(48.0f * progress, 6.0f)
+    );
+    fill.setPosition(x, y);
+    fill.setFillColor(sf::Color(255, 215, 70));
+    window.draw(fill);
+
+    if (fontLoaded)
+    {
+        sf::Text text;
+        text.setFont(font);
+        text.setCharacterSize(11);
+        text.setStyle(sf::Text::Bold);
+        text.setFillColor(sf::Color::White);
+        text.setString(label);
+        text.setPosition(x - 3.0f, y - 15.0f);
+        window.draw(text);
     }
 }

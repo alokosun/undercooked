@@ -13,9 +13,11 @@ struct PlayerSnapshot
     float x;
     float y;
     ItemType heldItemType = ItemType::None;
+    ItemState heldItemState = ItemState::Raw;
 
     Direction facing = Direction::Down;
     PlayerAction currentAction = PlayerAction::Idle;
+    float actionTimeRemaining = 0.0f;
 };
 
 struct StationSnapshot

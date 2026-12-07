@@ -185,6 +185,31 @@ bool interact(
         }
     }
 
+
+    if (station->getType() ==
+        StationType::Counter)
+    {
+        if (player.isHoldingItem() &&
+            !station->isOccupied())
+        {
+            return game.handleAction(
+                playerId,
+                ActionType::Drop,
+                stationId
+            );
+        }
+
+        if (!player.isHoldingItem() &&
+            station->isOccupied())
+        {
+            return game.handleAction(
+                playerId,
+                ActionType::Pickup,
+                stationId
+            );
+        }
+    }
+
     if (station->getType() ==
         StationType::ServingStation)
     {

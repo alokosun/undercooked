@@ -61,8 +61,6 @@ class Network_API {
         short find_client(short client_id); //returns index of client
 };
 
-uint8_t* broadcast_snapshot(const OrderSnapshot& s);
-
 UDP_OrderSnapshot to_protocol (const OrderSnapshot& s);
 OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
 

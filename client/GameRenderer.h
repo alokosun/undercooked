@@ -73,6 +73,11 @@ private:
         const GameSnapshot& snapshot
     );
 
+    void drawStationItems(
+        sf::RenderWindow& window,
+        const GameSnapshot& snapshot
+    );
+
     void drawHUD(
         sf::RenderWindow& window,
         const GameSnapshot& snapshot
@@ -99,9 +104,22 @@ private:
     void drawItem(
         sf::RenderWindow& window,
         ItemType type,
+        ItemState state,
         float x,
         float y
     );
+
+    void drawPlayerAction(
+        sf::RenderWindow& window,
+        const PlayerSnapshot& player,
+        const sf::Vector2f& visualPosition
+    );
+
+    bool stationPosition(
+        int stationId,
+        int& x,
+        int& y
+    ) const;
 
     sf::Vector2f moveToward(
         const sf::Vector2f& current,

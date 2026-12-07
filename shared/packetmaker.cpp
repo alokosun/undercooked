@@ -12,7 +12,7 @@ void decode(Buffer_Reader& r, TCP_Ping& p) {
 void encode(Buffer_Writer& w, const TCP_PingReturn& p) {
     w.u32(p.nonce);
 }
-void decode(Buffer_Reader& r, TCP_PingReturn p) {
+void decode(Buffer_Reader& r, TCP_PingReturn& p) {
     p.nonce = r.u32();
 }
 
@@ -62,7 +62,9 @@ void encode(Buffer_Writer& w, const UDP_PlayerSnapshot& s) {
     w.i16(s.y);
     w.u8(s.facing);
     w.u8(s.held);
+    w.u8(s.held_state);
     w.u8(s.flags);
+    w.u8(s.action_time_tenths);
 }
 void decode (Buffer_Reader& r, UDP_PlayerSnapshot& s) {
     s.id = r.u8();
@@ -70,7 +72,9 @@ void decode (Buffer_Reader& r, UDP_PlayerSnapshot& s) {
     s.y = r.i16();
     s.facing = r.u8();
     s.held = r.u8();
+    s.held_state = r.u8();
     s.flags = r.u8();
+    s.action_time_tenths = r.u8();
 }
 
 //ORDER SNAPSHOT

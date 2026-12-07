@@ -9,7 +9,8 @@ enum class StationType
     ChoppingStation,
     Stove,
     PlateStation,
-    ServingStation
+    ServingStation,
+    Counter
 };
 
 class Station

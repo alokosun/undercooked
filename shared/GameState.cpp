@@ -16,6 +16,13 @@ GameState::GameState()
     stations.emplace_back(4, StationType::PlateStation, 6, 4);
     stations.emplace_back(5, StationType::ServingStation, 7, 4);
 
+    // Generic counters from the fixed map. These are real authoritative
+    // storage stations so either player can drop/pick up ingredients here.
+    stations.emplace_back(6, StationType::Counter, 3, 2);
+    stations.emplace_back(7, StationType::Counter, 7, 2);
+    stations.emplace_back(8, StationType::Counter, 2, 4);
+    stations.emplace_back(9, StationType::Counter, 4, 4);
+
     // Start with one order, then introduce the second order later.
     // This gives the game an Overcooked-style order flow instead of
     // dumping every order on screen immediately.
@@ -654,11 +661,15 @@ GameSnapshot GameState::getSnapshot() const
 
         snapshot.players[i].heldItemType =
             ItemType::None;
+        snapshot.players[i].heldItemState =
+            ItemState::Raw;
 
         if (player.isHoldingItem())
         {
             snapshot.players[i].heldItemType =
                 player.getHeldItem()->getType();
+            snapshot.players[i].heldItemState =
+                player.getHeldItem()->getState();
         }
 
         snapshot.players[i].facing =
@@ -666,6 +677,9 @@ GameSnapshot GameState::getSnapshot() const
 
         snapshot.players[i].currentAction =
             player.getCurrentAction();
+
+        snapshot.players[i].actionTimeRemaining =
+            player.getActionTimeRemaining();
 
         snapshot.playerCount++;
     }
