@@ -1,13 +1,15 @@
 #include "Station.h"
 
-Station::Station(int stationId, StationType stationType, int xPos, int yPos)
+Station::Station(int stationId, StationType stationType, int xPos, int yPos,
+                 ItemType ingredient)
     : id(stationId),
       type(stationType),
       x(xPos),
       y(yPos),
       currentItem(nullptr),
       cookingTimeRemaining(0),
-      cookingDuration(5)
+      cookingDuration(5),
+      ingredientType(ingredient)
 {
 }
 
@@ -24,6 +26,11 @@ int Station::getY() const
 int Station::getId() const
 {
     return id;
+}
+
+ItemType Station::getIngredientType() const
+{
+    return ingredientType;
 }
 
 StationType Station::getType() const

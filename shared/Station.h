@@ -23,14 +23,17 @@ private:
     Item* currentItem;
     int cookingTimeRemaining;
     int cookingDuration;
+    ItemType ingredientType;
 
 public:
-    Station(int stationId, StationType stationType, int xPos, int yPos);
+    Station(int stationId, StationType stationType, int xPos, int yPos,
+            ItemType ingredient = ItemType::None);
 
     int getId() const;
     StationType getType() const;
     int getX() const;
     int getY() const;
+    ItemType getIngredientType() const;
 
     bool isOccupied() const;
 
