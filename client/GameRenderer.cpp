@@ -1,5 +1,113 @@
 #include "GameRenderer.h"
 
+// Undercooked frontend polish (UI only)
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace frontend_polish {
+const sf::Color ink(39, 48, 55), panel(34, 45, 54), card(48, 61, 71);
+const sf::Color cream(250, 239, 216), muted(185, 203, 212), gold(255, 210, 82);
+const sf::Color green(99, 205, 139), orange(249, 166, 67), red(239, 99, 92);
+
+void rect(sf::RenderWindow& w, float x, float y, float width, float height,
+          sf::Color fill, sf::Color edge = sf::Color::Transparent, float outline = 0.f)
+{
+    sf::RectangleShape s(sf::Vector2f(width, height));
+    s.setPosition(x, y); s.setFillColor(fill);
+    s.setOutlineColor(edge); s.setOutlineThickness(outline); w.draw(s);
+}
+void text(sf::RenderWindow& w, const sf::Font& f, const std::string& value,
+          float x, float y, unsigned int size, sf::Color color, bool bold = false)
+{
+    sf::Text t(value, f, size);
+    if (bold) t.setStyle(sf::Text::Bold);
+    t.setFillColor(color); t.setPosition(x, y); w.draw(t);
+}
+void dot(sf::RenderWindow& w, float x, float y, float r, sf::Color color)
+{
+    sf::CircleShape s(r); s.setOrigin(r,r); s.setPosition(x,y);
+    s.setFillColor(color); w.draw(s);
+}
+sf::Color playerColor(int id) { return id == 1 ? sf::Color(65,120,230) : sf::Color(220,70,70); }
+const char* itemName(ItemType type)
+{
+    switch (type) {
+        case ItemType::Lettuce: return "Lettuce";
+        case ItemType::Tomato: return "Tomato";
+        case ItemType::Bun: return "Bun";
+        case ItemType::Patty: return "Patty";
+        case ItemType::Plate: return "Plate";
+        default: return "Empty hands";
+    }
+}
+const char* stateName(ItemState state)
+{
+    switch (state) {
+        case ItemState::Raw: return "Raw";
+        case ItemState::Chopped: return "Chopped";
+        case ItemState::Cooking: return "Cooking";
+        case ItemState::Cooked: return "Cooked";
+        default: return "";
+    }
+}
+const char* actionName(PlayerAction action)
+{
+    switch (action) {
+        case PlayerAction::PickingUp: return "Picking up";
+        case PlayerAction::Dropping: return "Putting down";
+        case PlayerAction::Chopping: return "Chopping";
+        case PlayerAction::Cooking: return "Starting stove";
+        case PlayerAction::Plating: return "Plating";
+        case PlayerAction::Serving: return "Serving";
+        default: return "Idle";
+    }
+}
+std::string plateLabel(unsigned int mask)
+{
+    std::string s;
+    const char* names[] = {"Lettuce", "Tomato", "Bun", "Patty"};
+    for (unsigned int i=0; i<4; ++i) if (mask & (1u << i)) {
+        if (!s.empty()) s += " + ";
+        s += names[i];
+    }
+    return s.empty() ? "Empty plate" : s;
+}
+const char* stationName(char tile)
+{
+    switch(tile) {
+        case 'L': return "Lettuce crate";
+        case 'T': return "Tomato crate";
+        case 'B': return "Bun crate";
+        case 'M': return "Patty crate";
+        case 'H': return "Chopping board";
+        case 'S': return "Stove";
+        case 'P': return "Plate station";
+        case 'V': return "Serving window";
+        case 'C': return "Counter";
+        case 'I': return "Ingredients";
+        default: return "None";
+    }
+}
+char target(const PlayerSnapshot& p, const std::vector<std::string>& map, int& x, int& y)
+{
+    x = static_cast<int>(std::lround(p.x));
+    y = static_cast<int>(std::lround(p.y));
+    switch (p.facing) {
+        case Direction::Up: --y; break;
+        case Direction::Down: ++y; break;
+        case Direction::Left: --x; break;
+        case Direction::Right: ++x; break;
+    }
+    if (y < 0 || y >= static_cast<int>(map.size()) || x < 0 ||
+        x >= static_cast<int>(map[y].size())) return '.';
+    return map[y][x];
+}
+bool isStation(char tile) { return std::string("LTBMHSPVCI").find(tile) != std::string::npos; }
+float clamp01(float f) { return std::max(0.f, std::min(1.f, f)); }
+} // namespace frontend_polish
+
+
 #include <cmath>
 
 
@@ -46,6 +154,19 @@ void GameRenderer::update(
     float deltaTime
 )
 {
+
+    // Animate a score increase only after observing a server-side change.
+    polishPhase = std::fmod(polishPhase + std::max(0.f, deltaTime), 60.f);
+    polishScoreTimer = std::max(0.f, polishScoreTimer - std::max(0.f, deltaTime));
+    if (polishScoreKnown && snapshot.score > polishPreviousScore) {
+        polishScoreGain = snapshot.score - polishPreviousScore;
+        polishScoreTimer = 1.8f;
+    } else if (polishScoreKnown && snapshot.score < polishPreviousScore) {
+        polishScoreTimer = 0.f;
+    }
+    polishPreviousScore = snapshot.score;
+    polishScoreKnown = true;
+
     if (snapshot.playerCount >= 1)
     {
         sf::Vector2f player1Target(
@@ -158,6 +279,7 @@ void GameRenderer::render(
 {
     drawMap(window);
     drawStationItems(window, snapshot);
+    drawPolishEffects(window, snapshot);
     drawPlayers(window, snapshot);
     drawOrderCards(window, snapshot);
     drawHUD(window, snapshot);
@@ -170,37 +292,15 @@ void GameRenderer::drawFloorTile(
     int y
 )
 {
-    sf::RectangleShape floor(
-        sf::Vector2f(
-            static_cast<float>(TILE_SIZE),
-            static_cast<float>(TILE_SIZE)
-        )
-    );
-
-    if ((x + y) % 2 == 0)
-    {
-        floor.setFillColor(
-            sf::Color(224, 216, 196)
-        );
-    }
-    else
-    {
-        floor.setFillColor(
-            sf::Color(210, 202, 184)
-        );
-    }
-
-    floor.setPosition(
-        static_cast<float>(x * TILE_SIZE),
-        static_cast<float>(y * TILE_SIZE)
-    );
-
-    floor.setOutlineThickness(1.0f);
-    floor.setOutlineColor(
-        sf::Color(185, 178, 163)
-    );
-
-    window.draw(floor);
+    using namespace frontend_polish;
+    const float px = static_cast<float>(x*TILE_SIZE), py = static_cast<float>(y*TILE_SIZE);
+    rect(window, px, py, TILE_SIZE, TILE_SIZE,
+         (x+y)%2 == 0 ? sf::Color(231,220,196) : sf::Color(216,204,182));
+    // Subtle grout and bevel: no changes to collision or map data.
+    rect(window,px,py,TILE_SIZE,1.f,sf::Color(250,241,222));
+    rect(window,px,py,1.f,TILE_SIZE,sf::Color(250,241,222));
+    rect(window,px,py+TILE_SIZE-1.f,TILE_SIZE,1.f,sf::Color(172,160,140));
+    rect(window,px+TILE_SIZE-1.f,py,1.f,TILE_SIZE,sf::Color(172,160,140));
 }
 
 
@@ -608,155 +708,39 @@ void GameRenderer::drawOrderCards(
     const GameSnapshot& snapshot
 )
 {
-    const float cardWidth = 150.0f;
-    const float cardHeight = 72.0f;
-    const float gap = 12.0f;
-
-    for (int i = 0;
-         i < snapshot.orderCount && i < MAX_ORDERS;
-         i++)
-    {
-        const OrderSnapshot& order =
-            snapshot.orders[i];
-
-        float popProgress = 1.0f;
-
-        if (orderPopTimers[i] > 0.0f)
-        {
-            popProgress =
-                1.0f -
-                (orderPopTimers[i] / 0.65f);
-
-            if (popProgress < 0.0f)
-                popProgress = 0.0f;
-
-            if (popProgress > 1.0f)
-                popProgress = 1.0f;
-        }
-
-        float scale =
-            0.75f +
-            0.25f * popProgress;
-
-        float x =
-            640.0f -
-            (cardWidth + 14.0f) -
-            i * (cardWidth + gap);
-
-        float y =
-            10.0f -
-            (1.0f - popProgress) * 35.0f;
-
-        sf::RectangleShape card(
-            sf::Vector2f(
-                cardWidth * scale,
-                cardHeight * scale
-            )
-        );
-
-        card.setPosition(x, y);
-
-        if (order.completed)
-        {
-            card.setFillColor(
-                sf::Color(60, 125, 75, 235)
-            );
-        }
-        else if (order.expired)
-        {
-            card.setFillColor(
-                sf::Color(125, 55, 55, 235)
-            );
-        }
-        else
-        {
-            card.setFillColor(
-                sf::Color(248, 241, 214, 245)
-            );
-        }
-
-        card.setOutlineThickness(3.0f);
-        card.setOutlineColor(
-            sf::Color(90, 75, 55)
-        );
-
-        window.draw(card);
-
-        if (!fontLoaded)
-        {
-            continue;
-        }
-
-        std::string recipeName = "Order";
-
-        if (order.recipe == RecipeType::Salad)
-        {
-            recipeName = "SALAD";
-        }
-        else if (order.recipe == RecipeType::Burger)
-        {
-            recipeName = "BURGER";
-        }
-
-        sf::Text recipeText;
-        recipeText.setFont(font);
-        recipeText.setString(recipeName);
-        recipeText.setCharacterSize(
-            static_cast<unsigned int>(
-                17.0f * scale
-            )
-        );
-        recipeText.setStyle(sf::Text::Bold);
-        recipeText.setFillColor(
-            order.completed || order.expired
-                ? sf::Color::White
-                : sf::Color(55, 45, 35)
-        );
-        recipeText.setPosition(
-            x + 12.0f * scale,
-            y + 8.0f * scale
-        );
-        window.draw(recipeText);
-
-        std::string status;
-
-        if (order.completed)
-        {
-            status = "DONE";
-        }
-        else if (order.expired)
-        {
-            status = "EXPIRED";
-        }
-        else
-        {
-            status =
-                std::to_string(
-                    order.timeRemaining
-                ) +
-                " sec";
-        }
-
-        sf::Text timerText;
-        timerText.setFont(font);
-        timerText.setString(status);
-        timerText.setCharacterSize(
-            static_cast<unsigned int>(
-                18.0f * scale
-            )
-        );
-        timerText.setStyle(sf::Text::Bold);
-        timerText.setFillColor(
-            order.completed || order.expired
-                ? sf::Color::White
-                : sf::Color(185, 70, 45)
-        );
-        timerText.setPosition(
-            x + 12.0f * scale,
-            y + 38.0f * scale
-        );
-        window.draw(timerText);
+    using namespace frontend_polish;
+    const float left = 650.f;
+    rect(window,640.f,0.f,300.f,600.f,panel);
+    rect(window,640.f,0.f,3.f,600.f,sf::Color(91,111,120));
+    if (fontLoaded) {
+        text(window,font,"UNDERCOOKED",left+8,9,25,cream,true);
+        text(window,font,"CUSTOMER ORDERS",left+8,43,12,muted,true);
     }
+    for (int i=0; i<snapshot.orderCount && i<MAX_ORDERS && i<2; ++i) {
+        const auto& order = snapshot.orders[i];
+        const float y = 65.f + i*81.f;
+        const bool salad = order.recipe == RecipeType::Salad;
+        const bool burger = order.recipe == RecipeType::Burger;
+        const float limit = salad ? 120.f : (burger ? 150.f : 1.f);
+        const float ratio = order.completed ? 1.f : (order.expired ? 0.f : clamp01(order.timeRemaining/limit));
+        const sf::Color accent = order.completed ? green : (order.expired ? red : (ratio > .5f ? green : (ratio > .2f ? orange : red)));
+        rect(window,left,y,280.f,74.f,cream);
+        rect(window,left,y,4.f,74.f,accent);
+        if (salad || burger) {
+            drawItem(window,ItemType::Plate,ItemState::Raw,left+28.f,y+30.f);
+            drawPlateContents(window,salad ? 3u : 12u,left+28.f,y+30.f);
+        }
+        if (fontLoaded) {
+            text(window,font,salad ? "SALAD" : (burger ? "BURGER" : "ORDER"),left+50,y+5,17,ink,true);
+            text(window,font,salad ? "Chopped lettuce + tomato" : (burger ? "Bun + cooked patty" : ""),left+50,y+27,12,ink);
+            std::string status = order.completed ? "DONE" : (order.expired ? "EXPIRED" : std::to_string(std::max(0,order.timeRemaining))+"s");
+            text(window,font,status,left+50,y+44,14,ink,true);
+        }
+        rect(window,left+132,y+50,136,8,sf::Color(194,187,171));
+        if (ratio > 0.f) rect(window,left+132,y+50,136*ratio,8,accent);
+    }
+    if (fontLoaded && snapshot.orderCount == 0)
+        text(window,font,"Waiting for an order...",left+8,75,14,muted);
 }
 
 
@@ -765,105 +749,67 @@ void GameRenderer::drawHUD(
     const GameSnapshot& snapshot
 )
 {
-    constexpr float HUD_Y = 512.0f;
-    constexpr float HUD_HEIGHT = 88.0f;
-
-    sf::RectangleShape background(
-        sf::Vector2f(640.0f, HUD_HEIGHT)
-    );
-
-    background.setPosition(
-        0.0f,
-        HUD_Y
-    );
-
-    background.setFillColor(
-        sf::Color(24, 27, 31)
-    );
-
-    background.setOutlineThickness(2.0f);
-    background.setOutlineColor(
-        sf::Color(80, 85, 92)
-    );
-
-    window.draw(background);
-
-    if (!fontLoaded)
-    {
-        return;
+    using namespace frontend_polish;
+    // Keep the playfield and its existing 64-pixel tiles unchanged.
+    rect(window,0,512,640,88,panel);
+    rect(window,0,512,640,2,sf::Color(91,111,120));
+    if (!fontLoaded) return;
+    text(window,font,"TEAM SCORE",14,521,12,muted,true);
+    text(window,font,std::to_string(snapshot.score),14,539,32,gold,true);
+    int active=0, done=0, expired=0;
+    for(int i=0;i<snapshot.orderCount && i<MAX_ORDERS;++i) {
+        const auto& o=snapshot.orders[i];
+        if(o.completed) ++done; else if(o.expired) ++expired; else ++active;
+    }
+    text(window,font,"Active: "+std::to_string(active)+"   Completed: "+std::to_string(done)+"   Expired: "+std::to_string(expired),220,524,16,cream,true);
+    text(window,font,"Face a station, then press E to interact.",220,554,14,muted);
+    if (polishScoreTimer>0.f) {
+        const float rise=(1.f-polishScoreTimer/1.8f)*15.f;
+        sf::Color c=green; c.a=static_cast<sf::Uint8>(255.f*clamp01(polishScoreTimer/.45f));
+        text(window,font,"+"+std::to_string(polishScoreGain),115,552-rise,23,c,true);
     }
 
-    sf::Text scoreText;
-    scoreText.setFont(font);
-    scoreText.setCharacterSize(24);
-    scoreText.setStyle(sf::Text::Bold);
-    scoreText.setFillColor(sf::Color::White);
-    scoreText.setPosition(
-        22.0f,
-        HUD_Y + 27.0f
-    );
-    scoreText.setString(
-        "Score: " +
-        std::to_string(snapshot.score)
-    );
-    window.draw(scoreText);
-
-    int nearestTime = -1;
-    int activeOrders = 0;
-
-    for (int i = 0;
-         i < snapshot.orderCount;
-         i++)
-    {
-        const OrderSnapshot& order =
-            snapshot.orders[i];
-
-        if (order.completed ||
-            order.expired)
-        {
-            continue;
+    text(window,font,"CHEF INVENTORY",658,233,12,muted,true);
+    for(int i=0;i<snapshot.playerCount && i<MAX_PLAYERS && i<2;++i) {
+        const auto& p=snapshot.players[i];
+        const float y=253.f+i*85.f;
+        const bool local=p.playerId==polishLocalPlayerId;
+        rect(window,650,y,280,78,card,local?gold:sf::Color::Transparent,local?1.f:0.f);
+        dot(window,665,y+14,5,playerColor(p.playerId));
+        text(window,font,"P"+std::to_string(p.playerId)+(local?"  YOU":""),676,y+4,15,cream,true);
+        if (p.heldItemType!=ItemType::None) {
+            drawItem(window,p.heldItemType,p.heldItemState,902.f,y+36.f);
+            if (p.heldItemType==ItemType::Plate)
+                drawPlateContents(window,p.heldPlateContents,902.f,y+36.f);
         }
-
-        activeOrders++;
-
-        if (nearestTime < 0 ||
-            order.timeRemaining < nearestTime)
-        {
-            nearestTime =
-                order.timeRemaining;
+        std::string holding=itemName(p.heldItemType);
+        if(p.heldItemType==ItemType::Plate) {
+            holding=plateLabel(p.heldPlateContents);
+            if (holding.size()>26) {
+                // Wrap the longest ingredient combinations without hiding them.
+                const auto split=holding.rfind(" + ",24);
+                if(split!=std::string::npos) {
+                    text(window,font,holding.substr(0,split+2),660,y+24,12,cream);
+                    holding=holding.substr(split+3);
+                    text(window,font,holding,660,y+38,12,cream);
+                } else text(window,font,holding,660,y+24,12,cream);
+            } else text(window,font,holding,660,y+24,13,cream);
+        } else {
+            if (p.heldItemType!=ItemType::None && p.heldItemType!=ItemType::Bun)
+                holding=std::string(stateName(p.heldItemState))+" "+holding;
+            text(window,font,holding,660,y+24,13,cream);
         }
+        int tx,ty; const char tile=target(p,mapLayout,tx,ty);
+        std::string status = p.currentAction!=PlayerAction::Idle ? actionName(p.currentAction) : (isStation(tile)?std::string("Facing: ")+stationName(tile):"Facing: open space");
+        text(window,font,status,660,y+56,12,muted);
     }
-
-    sf::Text statusText;
-    statusText.setFont(font);
-    statusText.setCharacterSize(20);
-    statusText.setStyle(sf::Text::Bold);
-    statusText.setFillColor(
-        sf::Color(225, 228, 235)
-    );
-    statusText.setPosition(
-        240.0f,
-        HUD_Y + 30.0f
-    );
-
-    if (nearestTime >= 0)
-    {
-        statusText.setString(
-            "Active Orders: " +
-            std::to_string(activeOrders) +
-            "    Next: " +
-            std::to_string(nearestTime) +
-            "s"
-        );
-    }
-    else
-    {
-        statusText.setString(
-            "Waiting for next order..."
-        );
-    }
-
-    window.draw(statusText);
+    text(window,font,"CONTROLS",658,435,12,muted,true);
+    text(window,font,"WASD / arrows   Move",658,457,14,cream);
+    text(window,font,"E   Interact with facing station",658,480,14,cream);
+    text(window,font,"1 Lettuce  2 Tomato  3 Bun  4 Patty",658,503,12,cream);
+    text(window,font,"Esc   Exit",658,525,14,cream);
+    rect(window,658,554,264,1,sf::Color(91,111,120));
+    text(window,font,"Gold outline: your target station",658,565,12,gold);
 }
 
 
@@ -901,160 +847,70 @@ void GameRenderer::drawPlayer(
     const sf::Color& bodyColor
 )
 {
-    float centerX =
-        visualPosition.x +
-        TILE_SIZE / 2.0f;
+    const float cx = visualPosition.x + TILE_SIZE / 2.0f;
+    const float cy = visualPosition.y + TILE_SIZE / 2.0f;
 
-    float centerY =
-        visualPosition.y +
-        TILE_SIZE / 2.0f;
-
-
-    // Body
-    sf::CircleShape body(20.0f);
-
-    body.setOrigin(
-        20.0f,
-        20.0f
-    );
-
-    body.setPosition(
-        centerX,
-        centerY + 5.0f
-    );
-
-    body.setFillColor(bodyColor);
-
-    if (player.currentAction !=
-        PlayerAction::Idle)
-    {
-        body.setOutlineThickness(4.0f);
-        body.setOutlineColor(
-            sf::Color(255, 215, 70)
-        );
-    }
-    else
-    {
-        body.setOutlineThickness(2.0f);
-        body.setOutlineColor(
-            sf::Color(35, 35, 35)
-        );
-    }
-
-    window.draw(body);
-
-
-    // Chef hat
-    sf::CircleShape hat1(8.0f);
-
-    hat1.setOrigin(
-        8.0f,
-        8.0f
-    );
-
-    hat1.setPosition(
-        centerX - 9.0f,
-        centerY - 18.0f
-    );
-
-    hat1.setFillColor(
-        sf::Color(245, 245, 245)
-    );
-
-    window.draw(hat1);
-
-
-    sf::CircleShape hat2(9.0f);
-
-    hat2.setOrigin(
-        9.0f,
-        9.0f
-    );
-
-    hat2.setPosition(
-        centerX,
-        centerY - 22.0f
-    );
-
-    hat2.setFillColor(
-        sf::Color(250, 250, 250)
-    );
-
-    window.draw(hat2);
-
-
-    sf::CircleShape hat3(8.0f);
-
-    hat3.setOrigin(
-        8.0f,
-        8.0f
-    );
-
-    hat3.setPosition(
-        centerX + 9.0f,
-        centerY - 18.0f
-    );
-
-    hat3.setFillColor(
-        sf::Color(245, 245, 245)
-    );
-
-    window.draw(hat3);
-
-
-    // Clear facing arrow. Interactions target the tile directly
-    // in front of this arrow.
-    sf::ConvexShape facingArrow;
-    facingArrow.setPointCount(3);
-    facingArrow.setPoint(0, sf::Vector2f(0.0f, -9.0f));
-    facingArrow.setPoint(1, sf::Vector2f(7.0f, 7.0f));
-    facingArrow.setPoint(2, sf::Vector2f(-7.0f, 7.0f));
-    facingArrow.setFillColor(sf::Color(255, 225, 70));
-    facingArrow.setOutlineThickness(2.0f);
-    facingArrow.setOutlineColor(sf::Color(45, 35, 20));
-
-    float arrowX = centerX;
-    float arrowY = centerY - 28.0f;
-    float rotation = 0.0f;
-
+    // Local coordinates: forward points toward the chef's facing direction.
+    sf::Vector2f forward(0.f, 1.f);
     switch (player.facing)
     {
-        case Direction::Up:
-            arrowY = centerY - 30.0f;
-            rotation = 0.0f;
-            break;
-        case Direction::Right:
-            arrowX = centerX + 30.0f;
-            arrowY = centerY + 2.0f;
-            rotation = 90.0f;
-            break;
-        case Direction::Down:
-            arrowY = centerY + 32.0f;
-            rotation = 180.0f;
-            break;
-        case Direction::Left:
-            arrowX = centerX - 30.0f;
-            arrowY = centerY + 2.0f;
-            rotation = 270.0f;
-            break;
+        case Direction::Up:    forward = {0.f, -1.f}; break;
+        case Direction::Down:  forward = {0.f,  1.f}; break;
+        case Direction::Left:  forward = {-1.f, 0.f}; break;
+        case Direction::Right: forward = {1.f,  0.f}; break;
     }
+    const sf::Vector2f side(-forward.y, forward.x);
+    auto point = [&](float across, float ahead) {
+        return sf::Vector2f(cx, cy) + side * across + forward * ahead;
+    };
+    auto circle = [&](float radius, float across, float ahead,
+                      sf::Color color, sf::Color outline, float thickness) {
+        sf::CircleShape shape(radius);
+        shape.setOrigin(radius, radius);
+        shape.setPosition(point(across, ahead));
+        shape.setFillColor(color);
+        shape.setOutlineColor(outline);
+        shape.setOutlineThickness(thickness);
+        window.draw(shape);
+    };
 
-    facingArrow.setPosition(arrowX, arrowY);
-    facingArrow.setRotation(rotation);
-    window.draw(facingArrow);
+    // Keep the existing team colors and gold action outline.
+    circle(20.f, 0.f, 0.f, bodyColor,
+           player.currentAction == PlayerAction::Idle
+               ? sf::Color(35, 35, 35) : sf::Color(255, 215, 70),
+           player.currentAction == PlayerAction::Idle ? 2.f : 4.f);
 
+    // Hat and face rotate together, rather than just moving a dot.
+    const sf::Color white(250, 250, 245);
+    const sf::Color hatEdge(195, 198, 200);
+    circle(8.f, -8.f, -12.f, white, hatEdge, 1.f);
+    circle(9.f, 0.f, -16.f, white, hatEdge, 1.f);
+    circle(8.f, 8.f, -12.f, white, hatEdge, 1.f);
+    circle(10.f, 0.f, 8.f, sf::Color(247, 200, 155),
+           sf::Color(142, 94, 65), 1.f);
+    circle(2.f, -4.f, 11.f, sf::Color(35, 35, 35), sf::Color::Transparent, 0.f);
+    circle(2.f, 4.f, 11.f, sf::Color(35, 35, 35), sf::Color::Transparent, 0.f);
 
-    drawHeldItem(
-        window,
-        player,
-        visualPosition
-    );
+    // The small gold triangle points to the interaction tile.
+    sf::ConvexShape arrow(3);
+    arrow.setPoint(0, point(0.f, 29.f));
+    arrow.setPoint(1, point(-5.f, 21.f));
+    arrow.setPoint(2, point(5.f, 21.f));
+    arrow.setFillColor(sf::Color(255, 225, 70));
+    arrow.setOutlineColor(sf::Color(65, 45, 25));
+    arrow.setOutlineThickness(1.f);
+    window.draw(arrow);
 
-    drawPlayerAction(
-        window,
-        player,
-        visualPosition
-    );
+    drawHeldItem(window, player, visualPosition);
+    drawPlayerAction(window, player, visualPosition);
+
+    if (fontLoaded) {
+        // Keep labels compact and anchored to the interpolated chef position.
+        frontend_polish::rect(window,visualPosition.x+1.f,visualPosition.y+1.f,
+                             22.f,15.f,frontend_polish::ink);
+        frontend_polish::text(window,font,"P"+std::to_string(player.playerId),
+                             visualPosition.x+3.f,visualPosition.y,11,sf::Color::White,true);
+    }
 }
 
 
@@ -1187,33 +1043,72 @@ void GameRenderer::drawItem(
 
         case ItemType::Patty:
         {
-            sf::CircleShape patty(10.0f);
-            patty.setOrigin(10.0f, 10.0f);
-            patty.setScale(1.2f, 0.55f);
-            patty.setPosition(x, y);
+            auto piece = [&](float radius, float dx, float dy,
+                             float sx, float sy, sf::Color fill,
+                             sf::Color edge, float thickness) {
+                sf::CircleShape shape(radius);
+                shape.setOrigin(radius, radius);
+                shape.setPosition(x + dx, y + dy);
+                shape.setScale(sx, sy);
+                shape.setFillColor(fill);
+                shape.setOutlineColor(edge);
+                shape.setOutlineThickness(thickness);
+                window.draw(shape);
+            };
 
             if (state == ItemState::Raw)
             {
-                patty.setFillColor(sf::Color(175, 95, 85));
+                // Whole pink patty with light marbling.
+                piece(11.f, 0.f, 0.f, 1.15f, 0.8f,
+                      sf::Color(220, 122, 125), sf::Color(133, 56, 62), 1.5f);
+                for (int i = 0; i < 5; ++i)
+                    piece(1.5f, (i - 2) * 3.5f, (i % 2 ? 2.f : -2.f),
+                          1.4f, 0.6f, sf::Color(255, 196, 187), sf::Color::Transparent, 0.f);
             }
             else if (state == ItemState::Chopped)
             {
-                patty.setFillColor(sf::Color(145, 75, 65));
+                // Separate minced chunks, not another whole oval.
+                for (int i = 0; i < 6; ++i)
+                {
+                    sf::RectangleShape chunk(sf::Vector2f(7.f, 5.f));
+                    chunk.setOrigin(3.5f, 2.5f);
+                    chunk.setPosition(x + (i % 3 - 1) * 8.f, y + (i / 3) * 8.f - 4.f);
+                    chunk.setRotation(i % 2 ? 23.f : -18.f);
+                    chunk.setFillColor(i % 2 ? sf::Color(168, 66, 69) : sf::Color(205, 94, 96));
+                    chunk.setOutlineThickness(1.f);
+                    chunk.setOutlineColor(sf::Color(116, 45, 49));
+                    window.draw(chunk);
+                }
             }
             else if (state == ItemState::Cooking)
             {
-                patty.setFillColor(sf::Color(125, 70, 40));
-                patty.setOutlineThickness(3.0f);
-                patty.setOutlineColor(sf::Color(245, 150, 45));
+                // Orange rim indicates an active stove.
+                piece(11.f, 0.f, 0.f, 1.15f, 0.8f,
+                      sf::Color(154, 82, 45), sf::Color(255, 163, 51), 3.f);
+                for (int i = 0; i < 3; ++i)
+                {
+                    sf::RectangleShape steam(sf::Vector2f(2.f, 7.f));
+                    steam.setPosition(x + (i - 1) * 7.f, y - 15.f);
+                    steam.setRotation(-20.f);
+                    steam.setFillColor(sf::Color(250, 250, 240, 210));
+                    window.draw(steam);
+                }
             }
-            else
+            else if (state == ItemState::Cooked)
             {
-                patty.setFillColor(sf::Color(75, 42, 28));
-                patty.setOutlineThickness(2.0f);
-                patty.setOutlineColor(sf::Color(40, 25, 18));
+                // Brown patty with visible grill marks.
+                piece(11.f, 0.f, 0.f, 1.15f, 0.8f,
+                      sf::Color(112, 65, 40), sf::Color(55, 30, 20), 2.f);
+                for (int i = -1; i <= 1; ++i)
+                {
+                    sf::RectangleShape grill(sf::Vector2f(2.f, 11.f));
+                    grill.setOrigin(1.f, 5.5f);
+                    grill.setPosition(x + i * 5.f, y);
+                    grill.setRotation(25.f);
+                    grill.setFillColor(sf::Color(48, 27, 20));
+                    window.draw(grill);
+                }
             }
-
-            window.draw(patty);
             break;
         }
 
@@ -1389,45 +1284,65 @@ void GameRenderer::drawPlateContents(
     float y
 )
 {
-    // Bit 0 lettuce, bit 1 tomato, bit 2 bun, bit 3 patty.
-    // Small pieces are drawn directly on top of the plate so the
-    // players can tell what has already been assembled.
-    if (contentsMask & (1 << 0))
-    {
-        sf::CircleShape lettuce(4.5f);
-        lettuce.setOrigin(4.5f, 4.5f);
-        lettuce.setPosition(x - 5.0f, y + 2.0f);
-        lettuce.setFillColor(sf::Color(75, 190, 70));
-        window.draw(lettuce);
-    }
+    // The mask describes ingredient presence, not quantities or cooking state.
+    const bool lettuce = (contentsMask & 1u) != 0;
+    const bool tomato  = (contentsMask & 2u) != 0;
+    const bool bun     = (contentsMask & 4u) != 0;
+    const bool patty   = (contentsMask & 8u) != 0;
 
-    if (contentsMask & (1 << 1))
-    {
-        sf::CircleShape tomato(4.5f);
-        tomato.setOrigin(4.5f, 4.5f);
-        tomato.setPosition(x + 5.0f, y + 2.0f);
-        tomato.setFillColor(sf::Color(225, 55, 50));
-        window.draw(tomato);
-    }
+    auto oval = [&](float radius, float dx, float dy, float sx, float sy,
+                    sf::Color fill, sf::Color edge, float thickness) {
+        sf::CircleShape shape(radius);
+        shape.setOrigin(radius, radius);
+        shape.setPosition(x + dx, y + dy);
+        shape.setScale(sx, sy);
+        shape.setFillColor(fill);
+        shape.setOutlineColor(edge);
+        shape.setOutlineThickness(thickness);
+        window.draw(shape);
+    };
 
-    if (contentsMask & (1 << 2))
+    // Build recognizable ingredient graphics within the existing plate rim.
+    if (bun)
     {
-        sf::CircleShape bun(5.0f);
-        bun.setOrigin(5.0f, 5.0f);
-        bun.setScale(1.2f, 0.65f);
-        bun.setPosition(x, y - 3.0f);
-        bun.setFillColor(sf::Color(225, 175, 90));
-        window.draw(bun);
+        oval(7.f, 0.f, 0.f, 1.05f, 0.8f, sf::Color(226, 173, 91),
+             sf::Color(155, 102, 50), 0.7f);
+        for (int i = -1; i <= 1; ++i)
+            oval(0.8f, i * 3.f, -3.f, 1.5f, 0.7f,
+                 sf::Color(255, 238, 187), sf::Color::Transparent, 0.f);
     }
-
-    if (contentsMask & (1 << 3))
+    if (patty)
     {
-        sf::CircleShape patty(4.5f);
-        patty.setOrigin(4.5f, 4.5f);
-        patty.setScale(1.2f, 0.6f);
-        patty.setPosition(x, y + 4.0f);
-        patty.setFillColor(sf::Color(75, 42, 28));
-        window.draw(patty);
+        const float dy = bun ? 3.f : 0.f;
+        // Neutral meat color: the mask alone cannot prove it is cooked.
+        oval(6.f, 0.f, dy, 1.15f, 0.55f, sf::Color(140, 86, 68),
+             sf::Color(83, 46, 35), 0.8f);
+    }
+    if (lettuce)
+    {
+        const float dx = tomato ? -4.f : 0.f;
+        const float dy = (bun || patty) ? -5.f : 0.f;
+        for (int i = 0; i < 5; ++i)
+        {
+            const float offsets[5][2] = {{-2.f,-3.f},{2.f,-2.f},{-3.f,1.f},{2.f,2.f},{0.f,4.f}};
+            oval(2.8f, dx + offsets[i][0], dy + offsets[i][1], 1.f, 0.75f,
+                 i % 2 ? sf::Color(121, 204, 70) : sf::Color(63, 155, 66),
+                 sf::Color(41, 111, 49), 0.4f);
+        }
+    }
+    if (tomato)
+    {
+        const float dx = lettuce ? 4.f : 0.f;
+        const float dy = (bun || patty) ? -4.f : 0.f;
+        for (int i = 0; i < 2; ++i)
+        {
+            const float px = dx + (i ? 1.5f : -1.f);
+            const float py = dy + (i ? 2.5f : -2.5f);
+            oval(3.2f, px, py, 1.f, 0.75f, sf::Color(232, 62, 51),
+                 sf::Color(158, 39, 36), 0.6f);
+            oval(1.2f, px, py, 1.f, 0.7f, sf::Color(255, 162, 126),
+                 sf::Color::Transparent, 0.f);
+        }
     }
 }
 
@@ -1512,3 +1427,45 @@ void GameRenderer::drawPlayerAction(
         window.draw(text);
     }
 }
+
+
+void GameRenderer::drawPolishEffects(sf::RenderWindow& window, const GameSnapshot& snapshot)
+{
+    using namespace frontend_polish;
+    for (int i=0;i<snapshot.playerCount && i<MAX_PLAYERS && i<2;++i) {
+        const auto& p=snapshot.players[i];
+        int tx,ty; char tile=target(p,mapLayout,tx,ty);
+        if (!isStation(tile)) continue;
+        const bool local=p.playerId==polishLocalPlayerId;
+        const float inset=local?2.f:6.f;
+        rect(window,tx*TILE_SIZE+inset,ty*TILE_SIZE+inset,
+             TILE_SIZE-2*inset,TILE_SIZE-2*inset,sf::Color::Transparent,
+             local?gold:playerColor(p.playerId),2.f);
+        if (p.currentAction==PlayerAction::Chopping && tile=='H') {
+            // Small animated food-preparation sparks, driven by the snapshot action.
+            for(int k=0;k<4;++k) {
+                float t=std::fmod(polishPhase*3.f+k*.25f,1.f);
+                float angle=k*1.57f;
+                sf::Color c=gold; c.a=static_cast<sf::Uint8>(220.f*(1.f-t));
+                dot(window,(tx+.5f)*TILE_SIZE+std::cos(angle)*t*22.f,
+                    (ty+.5f)*TILE_SIZE+std::sin(angle)*t*22.f,2.5f,c);
+            }
+        }
+    }
+    for(int i=0;i<snapshot.stationCount && i<MAX_STATIONS;++i) {
+        const auto& s=snapshot.stations[i];
+        if (!s.occupied || s.itemState!=ItemState::Cooking) continue;
+        int x,y; if (!stationPosition(s.stationId,x,y)) continue;
+        const float cx=(x+.5f)*TILE_SIZE, cy=(y+.5f)*TILE_SIZE;
+        // Steam stays inside the stove tile so it does not obscure a chef.
+        for(int k=0;k<3;++k) {
+            const float t=std::fmod(polishPhase*.85f+k/3.f,1.f);
+            sf::Color steam(255,249,230,static_cast<sf::Uint8>(175.f*(1.f-t)));
+            dot(window,cx+(k-1)*9.f+std::sin(t*6.f+k)*3.f,cy-8.f-19.f*t,2.f+2.f*t,steam);
+        }
+        // Existing stove progress rendering stays in place.
+        rect(window,x*TILE_SIZE+5.f,y*TILE_SIZE+5.f,TILE_SIZE-10.f,TILE_SIZE-10.f,
+             sf::Color::Transparent,sf::Color(255,158,65,170),1.f);
+    }
+}
+
