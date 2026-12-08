@@ -73,7 +73,7 @@ Network_API::Network_API(bool host_) {
     valid = true;
 }
 
-void Network_API::update(std::vector<int>& clients_with_messages) {
+void Network_API::update(std::vector<short>& clients_with_messages) {
     //poll items and ensure things are readable and writable
     std::vector<PollItem> items;
 

@@ -41,7 +41,7 @@ const short BROADCAST = -201;
 class Network_API {
     public:
         Network_API(bool host);
-        void update(std::vector<int>& clients);
+        void update(std::vector<short>& clients);
         bool is_valid() const {return valid;}
 
         short TCP_connect_with_client(); //connects to client. Returns client ID.
