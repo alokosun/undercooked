@@ -26,6 +26,9 @@ private:
 
     // Presentation-only state; never modifies the authoritative snapshot.
     int polishLocalPlayerId = 0;
+    // Debug inventory is hidden during normal gameplay.
+    bool polishDebugVisible = false;
+    bool polishDebugKeyHeld = false;
     bool polishScoreKnown = false;
     int polishPreviousScore = 0;
     int polishScoreGain = 0;
