@@ -311,6 +311,28 @@ bool Network_API::send_UDP_RegistrationACK(short client_id) {
     return UDP_send(UdpType::Registration_ACK, buffer, w.size(), client_id);
 }
 
+bool Network_API::send_UDP_Input(uint8_t flags) {
+    if (host) return false; //client only
+
+    size_t len = 5;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    UDP_InputPacket I = {flags};
+    encode(w, I);
+    return UDP_send(UdpType::Input, buffer, w.size());
+}
+
+bool Network_API::send_UDP_Snapshot(const GameSnapshot& s, short client_id) {
+    if (!host) return false; //host only
+
+    size_t len = MAX_UDP_SIZE;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    UDP_Snapshot snap = to_protocol(s);
+    encode(w, snap);
+    return UDP_send(UdpType::Snapshot, buffer, w.size(), client_id);
+}
+
 bool Network_API::remove_client(LeaveReason reason, short client_id) {
     short index = find_client(client_id);
     if (index < 0) return false;

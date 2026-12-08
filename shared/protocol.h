@@ -135,16 +135,8 @@ struct UDP_RegistrationACK {
   uint8_t player_id;
 };
 
-//member of UDP_InputPacket
-struct UDP_InputState {
-  int8_t move_x = 0;  // -1, 0, +1
-  int8_t move_y = 0;  // -1, 0, +1
-  uint8_t buttons = 0;
-};
-
 struct UDP_InputPacket {
-  uint8_t count = 0;  // 1..kInputRedundancy, newest first
-  UDP_InputState inputs[INPUT_REDUNDANCY];
+  uint8_t flags;
 };
 
 //memnber of UDP_Snapshot
