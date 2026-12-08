@@ -316,6 +316,7 @@ UDP_StationSnapshot to_protocol(const StationSnapshot& s)
         s.occupied,
         uint8_t(s.itemType),
         uint8_t(s.itemState),
+        s.plateContents,
         to_uint16(s.cookingTimeRemaining)
     };
 }
@@ -327,6 +328,7 @@ StationSnapshot from_protocol(const UDP_StationSnapshot& su)
         su.occupied,
         ItemType(su.item_type),
         ItemState(su.item_state),
+        su.plate_contents,
         int(su.cooking_time_remaining)
     };
 }
@@ -416,6 +418,7 @@ UDP_PlayerSnapshot to_protocol(const PlayerSnapshot& s)
         uint8_t(s.facing),
         uint8_t(s.heldItemType),
         uint8_t(s.heldItemState),
+        s.heldPlateContents,
         player_action_to_flags(s.currentAction),
         to_uint8(static_cast<int>(s.actionTimeRemaining * 10.0f))
     };
@@ -434,6 +437,9 @@ PlayerSnapshot from_protocol(const UDP_PlayerSnapshot& su)
 
     snapshot.heldItemState =
         static_cast<ItemState>(su.held_state);
+
+    snapshot.heldPlateContents =
+        su.held_plate_contents;
 
     snapshot.facing =
         static_cast<Direction>(su.facing);
