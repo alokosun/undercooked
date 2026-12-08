@@ -1,5 +1,7 @@
 #include "base-TCP-test.cpp"
 #include "resolve-hostname.cpp"
+#include "map-test.cpp"
+
 #include <iostream>
 #include <fstream>
 
@@ -49,6 +51,8 @@ int main(int argc, char* argv[]) {
             base_TCP_test();
         } else if (argument == "hostname-resolve") {
             test_resolve_hostname(HOSTNAME);
+        } else if (argument == "map-test") {
+            map_test();
         } else {
             std::cout << "Option unknown. Run help for list of options" << std::endl;
         }

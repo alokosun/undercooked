@@ -14,6 +14,7 @@ private:
 
 public:
     Map();
+    Map(int width, int height, const std::vector<std::vector<TileType>>& tiles);
 
     int getWidth() const;
     int getHeight() const;

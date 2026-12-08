@@ -99,8 +99,11 @@ void flags_to_player_action(PlayerSnapshot& snapshot, uint8_t flags);
 UDP_PlayerSnapshot to_protocol(const PlayerSnapshot& s);
 PlayerSnapshot from_protocol (const UDP_PlayerSnapshot& su);
 
-UDP_Snapshot to_protocol(const GameSnapshot&);
+UDP_Snapshot to_protocol(const GameSnapshot& s);
 GameSnapshot from_protocol(const UDP_Snapshot& su);
+
+TCP_Start to_protocol(const Map& m);
+Map from_protocol(const TCP_Start& s);
 
 uint8_t to_uint8(int i);
 uint16_t to_uint16(int i);

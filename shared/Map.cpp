@@ -25,6 +25,12 @@ Map::Map()
     };
 }
 
+Map::Map(int width_, int height_, const std::vector<std::vector<TileType>>& tiles_) {
+    width = width_;
+    height = height_;
+    tiles = tiles_;
+}
+
 int Map::getWidth() const
 {
     return width;

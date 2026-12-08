@@ -508,6 +508,21 @@ short Network_API::find_client(short client_id) {
     return -1;
 }
 
+bool Network_API::remove_client_index(LeaveReason reason, short index)
+{
+    if (index < 0 || index >= static_cast<short>(clients.size()))
+    {
+        return false;
+    }
+
+    close_socket(clients[index].socket);
+
+    clients.erase(
+        clients.begin() + index
+    );
+
+    return true;
+}
 
 // ============================================================
 // ORDER SNAPSHOT to/from protocol
@@ -804,6 +819,31 @@ GameSnapshot from_protocol(const UDP_Snapshot& su)
     s.score = su.score;
 
     return s;
+}
+
+TCP_Start to_protocol(const Map& m) {
+    TCP_Start s {};
+    s.height = m.getHeight();
+    s.width = m.getWidth();
+    for (unsigned int h = 0; h < m.getHeight(); h++) {
+        for (unsigned int w = 0; w < m.getWidth(); w++) {
+            s.tiles.push_back(static_cast<uint8_t>(m.getTile(w, h)));
+        }
+    }
+    return s;
+}
+
+Map from_protocol(const TCP_Start& s) {
+    std::vector<std::vector<TileType>> tiles;
+    for (unsigned int h = 0; h < s.height; h++) {
+        std::vector<TileType> row;
+        for (unsigned int w = 0; w < s.width; w++) {
+            row.push_back(static_cast<TileType>(s.tiles[s.width * h + w]));
+        }
+        tiles.push_back(row);
+    }
+
+    return Map(s.width, s.height, tiles);
 }
 
 

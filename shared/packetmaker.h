@@ -42,9 +42,15 @@ void decode(Buffer_Reader& r, TCP_LobbyPlayer& h);
 void encode(Buffer_Writer& w, const TCP_LobbyState& h);
 void decode(Buffer_Reader& r, TCP_LobbyState& h);
 
+void encode(Buffer_Writer& w, const TCP_Ready& r);
+void decode(Buffer_Reader& r, TCP_Ready& m);
+
 //Start
 void encode(Buffer_Writer& w, const TCP_Start& h);
 void decode(Buffer_Reader& r, TCP_Start& h);
+
+void encode(Buffer_Writer& w, const TCP_Leave& l);
+void decode(Buffer_Reader& r, TCP_Leave& l);
 
 //PlayerLeft
 void encode(Buffer_Writer& w, const TCP_PlayerLeft& h);
@@ -64,15 +70,15 @@ void decode(Buffer_Reader& r, UDP_RegistrationACK& R);
 void encode(Buffer_Writer& w, const UDP_Snapshot& s);
 void decode(Buffer_Reader& r, UDP_Snapshot& s);
 
-//Player snapshot
+//Player snapshot - member of Snapshot
 void encode(Buffer_Writer& w, const UDP_PlayerSnapshot& s);
 void decode (Buffer_Reader& r, UDP_PlayerSnapshot& s);
 
-//Order Snapshot
+//Order Snapshot - member of Snapshot
 void encode(Buffer_Writer& w, const UDP_OrderSnapshot& s);
 void decode(Buffer_Reader& r, UDP_OrderSnapshot& s);
 
-//Station Snapshot
+//Station Snapshot - member of Snapshot
 void encode(Buffer_Writer& w, const UDP_StationSnapshot& s);
 void decode(Buffer_Reader& r, UDP_StationSnapshot& s);
 

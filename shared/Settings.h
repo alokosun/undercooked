@@ -13,6 +13,8 @@ constexpr int DEFAULT_MAP_HEIGHT = 8;
 
 constexpr int DEFAULT_COOK_TIME = 5;
 
+constexpr int NAME_LENGTH_LIMIT = 10;
+
 //NETWORKING
 //for net-common
 constexpr int MAX_TCP_SIZE = 200;

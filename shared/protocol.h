@@ -42,8 +42,6 @@ const short PROTOCOL_VERSION = 1;
 const short INPUT_REDUNDANCY = 4;
 
 using PlayerId = uint8_t;
-using Token = uint64_t;
-using Tick = uint32_t;
 const PlayerId InvalidPlayer = 0xFF;
 
 enum class TcpType : uint8_t {
@@ -89,18 +87,13 @@ struct PingReturn { uint32_t nonce = 0; };
 
 
 // ---- TCP message payloads ----
-struct TCP_Empty {};  // for messages with no payload (Leave)
-
 struct TCP_Hello { 
   uint32_t version = PROTOCOL_VERSION; 
   std::string name;
 };
 
 struct TCP_Welcome { 
-  PlayerId id = InvalidPlayer; 
-  Token token = 0; 
-  uint16_t udp_port = 0; 
-  uint8_t tick_rate = 0; 
+  PlayerId id = InvalidPlayer;
 };
 
 struct TCP_Reject { 
@@ -114,25 +107,18 @@ struct TCP_LobbyPlayer {
 };
 
 struct TCP_LobbyState {
-  uint8_t level_id = 0;
-  uint8_t count = 0;
+  uint8_t num_players = 0;
   TCP_LobbyPlayer players[MAX_PLAYERS];
 };
 
 struct TCP_Ready { bool ready = false; };
 
-struct TCP_Spawn { 
-  PlayerId id = InvalidPlayer; 
-  uint8_t x = 0, y = 0; 
-};
-
 struct TCP_Start {
   uint8_t width = 0, height = 0;
-  std::vector<uint8_t> tiles;  // width * height, row-major; tile meaning is defined by the game
-  uint8_t player_count = 0;
-  TCP_Spawn spawns[MAX_PLAYERS];
-  Tick start_tick = 0;
+  std::vector<uint8_t> tiles;
 };
+
+struct TCP_Leave {};
 
 struct TCP_PlayerLeft { 
   PlayerId id = InvalidPlayer; 
@@ -149,8 +135,8 @@ struct UDP_RegistrationACK {
   uint8_t player_id;
 };
 
+//member of UDP_InputPacket
 struct UDP_InputState {
-  Tick tick = 0;
   int8_t move_x = 0;  // -1, 0, +1
   int8_t move_y = 0;  // -1, 0, +1
   uint8_t buttons = 0;
@@ -161,6 +147,7 @@ struct UDP_InputPacket {
   UDP_InputState inputs[INPUT_REDUNDANCY];
 };
 
+//memnber of UDP_Snapshot
 struct UDP_PlayerSnapshot {
   PlayerId id = InvalidPlayer;
   int16_t x = 0, y = 0;  // fixed point, see cfg::kPosScale
@@ -172,6 +159,7 @@ struct UDP_PlayerSnapshot {
   uint8_t action_time_tenths = 0;
 };
 
+//member of UDP_Snapshot
 struct UDP_OrderSnapshot {
     uint8_t id = 255;
     uint8_t type = 255;
@@ -180,6 +168,7 @@ struct UDP_OrderSnapshot {
     bool expired = true;
 };
 
+//member of UDP_Snapshot
 struct UDP_StationSnapshot {
     uint8_t id = 255;
     bool occupied = false;
@@ -190,7 +179,6 @@ struct UDP_StationSnapshot {
 };
 
 struct UDP_Snapshot {
-  Tick tick = 0;
   uint16_t time_left = 0;
   uint16_t score = 0;
 
