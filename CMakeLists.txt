@@ -38,6 +38,7 @@ target_include_directories(
 add_executable(undercooked_client
     client/main.cpp
     client/GameRenderer.cpp
+    shared/Map.cpp
     ${NETWORK_SOURCES}
 )
 
