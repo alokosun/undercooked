@@ -31,11 +31,11 @@ GameRenderer::GameRenderer()
     mapLayout = {
         "##########",
         "#........#",
-        "#.ICH.SC.#",
+        "#..CH.SC.#",
         "#........#",
         "#.C.C.PV.#",
         "#........#",
-        "#........#",
+        "#LTBM....#",
         "##########"
     };
 }
@@ -318,50 +318,53 @@ void GameRenderer::drawStation(
         y * TILE_SIZE + TILE_SIZE / 2.0f;
 
 
-    if (stationType == 'I')
+    if (stationType == 'L' ||
+        stationType == 'T' ||
+        stationType == 'B' ||
+        stationType == 'M')
     {
-        sf::RectangleShape crate(
-            sf::Vector2f(30.0f, 24.0f)
-        );
+        ItemType ingredient = ItemType::Lettuce;
+        std::string label = "LETTUCE";
 
-        crate.setOrigin(
-            15.0f,
-            12.0f
-        );
+        if (stationType == 'T')
+        {
+            ingredient = ItemType::Tomato;
+            label = "TOMATO";
+        }
+        else if (stationType == 'B')
+        {
+            ingredient = ItemType::Bun;
+            label = "BUN";
+        }
+        else if (stationType == 'M')
+        {
+            ingredient = ItemType::Patty;
+            label = "PATTY";
+        }
 
-        crate.setPosition(
+        drawItem(
+            window,
+            ingredient,
+            ItemState::Raw,
             centerX,
-            centerY + 4.0f
+            centerY + 1.0f
         );
 
-        crate.setFillColor(
-            sf::Color(155, 100, 55)
-        );
-
-        crate.setOutlineThickness(2.0f);
-        crate.setOutlineColor(
-            sf::Color(85, 55, 30)
-        );
-
-        window.draw(crate);
-
-        sf::CircleShape ingredient(7.0f);
-
-        ingredient.setOrigin(
-            7.0f,
-            7.0f
-        );
-
-        ingredient.setPosition(
-            centerX,
-            centerY
-        );
-
-        ingredient.setFillColor(
-            sf::Color(80, 190, 70)
-        );
-
-        window.draw(ingredient);
+        if (fontLoaded)
+        {
+            sf::Text text;
+            text.setFont(font);
+            text.setCharacterSize(9);
+            text.setStyle(sf::Text::Bold);
+            text.setFillColor(sf::Color::White);
+            text.setString(label);
+            sf::FloatRect bounds = text.getLocalBounds();
+            text.setPosition(
+                centerX - bounds.width / 2.0f,
+                y * TILE_SIZE + 44.0f
+            );
+            window.draw(text);
+        }
     }
 
 
@@ -999,46 +1002,46 @@ void GameRenderer::drawPlayer(
     window.draw(hat3);
 
 
-    // Facing indicator
-    sf::CircleShape facingDot(4.0f);
+    // Clear facing arrow. Interactions target the tile directly
+    // in front of this arrow.
+    sf::ConvexShape facingArrow;
+    facingArrow.setPointCount(3);
+    facingArrow.setPoint(0, sf::Vector2f(0.0f, -9.0f));
+    facingArrow.setPoint(1, sf::Vector2f(7.0f, 7.0f));
+    facingArrow.setPoint(2, sf::Vector2f(-7.0f, 7.0f));
+    facingArrow.setFillColor(sf::Color(255, 225, 70));
+    facingArrow.setOutlineThickness(2.0f);
+    facingArrow.setOutlineColor(sf::Color(45, 35, 20));
 
-    facingDot.setOrigin(
-        4.0f,
-        4.0f
-    );
-
-    float dotX = centerX;
-    float dotY = centerY;
+    float arrowX = centerX;
+    float arrowY = centerY - 28.0f;
+    float rotation = 0.0f;
 
     switch (player.facing)
     {
         case Direction::Up:
-            dotY -= 14.0f;
+            arrowY = centerY - 30.0f;
+            rotation = 0.0f;
             break;
-
-        case Direction::Down:
-            dotY += 17.0f;
-            break;
-
-        case Direction::Left:
-            dotX -= 15.0f;
-            break;
-
         case Direction::Right:
-            dotX += 15.0f;
+            arrowX = centerX + 30.0f;
+            arrowY = centerY + 2.0f;
+            rotation = 90.0f;
+            break;
+        case Direction::Down:
+            arrowY = centerY + 32.0f;
+            rotation = 180.0f;
+            break;
+        case Direction::Left:
+            arrowX = centerX - 30.0f;
+            arrowY = centerY + 2.0f;
+            rotation = 270.0f;
             break;
     }
 
-    facingDot.setPosition(
-        dotX,
-        dotY
-    );
-
-    facingDot.setFillColor(
-        sf::Color(25, 25, 25)
-    );
-
-    window.draw(facingDot);
+    facingArrow.setPosition(arrowX, arrowY);
+    facingArrow.setRotation(rotation);
+    window.draw(facingArrow);
 
 
     drawHeldItem(
@@ -1067,14 +1070,26 @@ void GameRenderer::drawHeldItem(
         return;
     }
 
+    float itemX = visualPosition.x + TILE_SIZE / 2.0f;
+    float itemY = visualPosition.y - 7.0f;
+
     drawItem(
         window,
         player.heldItemType,
         player.heldItemState,
-        visualPosition.x +
-            TILE_SIZE / 2.0f,
-        visualPosition.y - 7.0f
+        itemX,
+        itemY
     );
+
+    if (player.heldItemType == ItemType::Plate)
+    {
+        drawPlateContents(
+            window,
+            player.heldPlateContents,
+            itemX,
+            itemY
+        );
+    }
 }
 
 
@@ -1229,15 +1244,18 @@ bool GameRenderer::stationPosition(
 {
     switch (stationId)
     {
-        case 1: x = 2; y = 2; return true;
-        case 2: x = 4; y = 2; return true;
-        case 3: x = 6; y = 2; return true;
-        case 4: x = 6; y = 4; return true;
-        case 5: x = 7; y = 4; return true;
-        case 6: x = 3; y = 2; return true;
-        case 7: x = 7; y = 2; return true;
-        case 8: x = 2; y = 4; return true;
-        case 9: x = 4; y = 4; return true;
+        case 1: x = 1; y = 6; return true;   // lettuce
+        case 2: x = 2; y = 6; return true;   // tomato
+        case 3: x = 3; y = 6; return true;   // bun
+        case 4: x = 4; y = 6; return true;   // patty
+        case 5: x = 3; y = 2; return true;   // prep counter
+        case 6: x = 7; y = 2; return true;   // prep counter
+        case 7: x = 6; y = 4; return true;   // plate
+        case 8: x = 7; y = 4; return true;   // serving
+        case 9: x = 4; y = 2; return true;   // chopping
+        case 10: x = 6; y = 2; return true;  // stove
+        case 11: x = 2; y = 4; return true;  // prep counter
+        case 12: x = 4; y = 4; return true;  // prep counter
         default: return false;
     }
 }
@@ -1283,6 +1301,16 @@ void GameRenderer::drawStationItems(
             centerX,
             centerY
         );
+
+        if (station.itemType == ItemType::Plate)
+        {
+            drawPlateContents(
+                window,
+                station.plateContents,
+                centerX,
+                centerY
+            );
+        }
 
         if (station.itemState == ItemState::Cooking)
         {
@@ -1335,7 +1363,7 @@ void GameRenderer::drawStationItems(
             }
         }
         else if (station.itemState == ItemState::Cooked &&
-                 station.stationId == 3 &&
+                 station.stationId == 10 &&
                  fontLoaded)
         {
             sf::Text readyText;
@@ -1350,6 +1378,56 @@ void GameRenderer::drawStationItems(
             );
             window.draw(readyText);
         }
+    }
+}
+
+
+void GameRenderer::drawPlateContents(
+    sf::RenderWindow& window,
+    uint8_t contentsMask,
+    float x,
+    float y
+)
+{
+    // Bit 0 lettuce, bit 1 tomato, bit 2 bun, bit 3 patty.
+    // Small pieces are drawn directly on top of the plate so the
+    // players can tell what has already been assembled.
+    if (contentsMask & (1 << 0))
+    {
+        sf::CircleShape lettuce(4.5f);
+        lettuce.setOrigin(4.5f, 4.5f);
+        lettuce.setPosition(x - 5.0f, y + 2.0f);
+        lettuce.setFillColor(sf::Color(75, 190, 70));
+        window.draw(lettuce);
+    }
+
+    if (contentsMask & (1 << 1))
+    {
+        sf::CircleShape tomato(4.5f);
+        tomato.setOrigin(4.5f, 4.5f);
+        tomato.setPosition(x + 5.0f, y + 2.0f);
+        tomato.setFillColor(sf::Color(225, 55, 50));
+        window.draw(tomato);
+    }
+
+    if (contentsMask & (1 << 2))
+    {
+        sf::CircleShape bun(5.0f);
+        bun.setOrigin(5.0f, 5.0f);
+        bun.setScale(1.2f, 0.65f);
+        bun.setPosition(x, y - 3.0f);
+        bun.setFillColor(sf::Color(225, 175, 90));
+        window.draw(bun);
+    }
+
+    if (contentsMask & (1 << 3))
+    {
+        sf::CircleShape patty(4.5f);
+        patty.setOrigin(4.5f, 4.5f);
+        patty.setScale(1.2f, 0.6f);
+        patty.setPosition(x, y + 4.0f);
+        patty.setFillColor(sf::Color(75, 42, 28));
+        window.draw(patty);
     }
 }
 

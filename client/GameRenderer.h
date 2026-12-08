@@ -115,6 +115,13 @@ private:
         const sf::Vector2f& visualPosition
     );
 
+    void drawPlateContents(
+        sf::RenderWindow& window,
+        uint8_t contentsMask,
+        float x,
+        float y
+    );
+
     bool stationPosition(
         int stationId,
         int& x,
