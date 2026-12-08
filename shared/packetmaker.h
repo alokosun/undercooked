@@ -10,6 +10,8 @@
 #include "protocol.h"
 #include "serialization.h"
 
+//BOTH!!
+
 //Ping
 void encode(Buffer_Writer& w, const Ping& p);
 void decode(Buffer_Reader& r, Ping& p);
@@ -17,6 +19,38 @@ void decode(Buffer_Reader& r, Ping& p);
 //PingReturn
 void encode(Buffer_Writer& w, const PingReturn& p);
 void decode(Buffer_Reader& r, PingReturn& p);
+
+//TCP
+
+//Hello
+void encode(Buffer_Writer& w, const TCP_Hello& h);
+void decode(Buffer_Reader& r, TCP_Hello& h);
+
+//Welcome
+void encode(Buffer_Writer& w, const TCP_Welcome& h);
+void decode(Buffer_Reader& r, TCP_Welcome& h);
+
+//Reject
+void encode(Buffer_Writer& w, const TCP_Reject& h);
+void decode(Buffer_Reader& r, TCP_Reject& h);
+
+//Lobby Player - member of lobby state
+void encode(Buffer_Writer& w, const TCP_LobbyPlayer& h);
+void decode(Buffer_Reader& r, TCP_LobbyPlayer& h);
+
+//Lobby State
+void encode(Buffer_Writer& w, const TCP_LobbyState& h);
+void decode(Buffer_Reader& r, TCP_LobbyState& h);
+
+//Start
+void encode(Buffer_Writer& w, const TCP_Start& h);
+void decode(Buffer_Reader& r, TCP_Start& h);
+
+//PlayerLeft
+void encode(Buffer_Writer& w, const TCP_PlayerLeft& h);
+void decode(Buffer_Reader& r, TCP_PlayerLeft& h);
+
+//UDP
 
 //UDP Registration
 void encode(Buffer_Writer& w, const UDP_Registration& R);
