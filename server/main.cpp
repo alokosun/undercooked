@@ -25,18 +25,35 @@ enum class NetCommand : uint8_t
     Patty
 };
 
-int findAdjacentStation(
+int findFacingStation(
     GameState& game,
     int playerId
 )
 {
+    Player& player = (playerId == 1)
+        ? game.getPlayer1()
+        : game.getPlayer2();
+
+    int targetX = player.getX();
+    int targetY = player.getY();
+
+    switch (player.getFacing())
+    {
+        case Direction::Up:    targetY -= 1; break;
+        case Direction::Down:  targetY += 1; break;
+        case Direction::Left:  targetX -= 1; break;
+        case Direction::Right: targetX += 1; break;
+    }
+
     for (int stationId = 1;
          stationId <= MAX_STATIONS;
          stationId++)
     {
-        if (game.isPlayerAdjacentToStation(
-                playerId,
-                stationId))
+        Station* station = game.getStation(stationId);
+
+        if (station != nullptr &&
+            station->getX() == targetX &&
+            station->getY() == targetY)
         {
             return stationId;
         }
@@ -61,7 +78,7 @@ bool interact(
 )
 {
     int stationId =
-        findAdjacentStation(
+        findFacingStation(
             game,
             playerId
         );
@@ -84,6 +101,21 @@ bool interact(
             game,
             playerId
         );
+
+    if (station->getType() ==
+        StationType::IngredientStation)
+    {
+        if (!player.isHoldingItem())
+        {
+            return game.takeIngredient(
+                playerId,
+                stationId,
+                station->getIngredientType()
+            );
+        }
+
+        return false;
+    }
 
     if (station->getType() ==
         StationType::ChoppingStation)
@@ -189,6 +221,23 @@ bool interact(
     if (station->getType() ==
         StationType::Counter)
     {
+        // A plate can be assembled on any normal counter, not only at P.
+        // If the counter already holds a plate and the chef is carrying
+        // an ingredient, E adds that ingredient to the plate.
+        if (player.isHoldingItem() &&
+            station->isOccupied() &&
+            station->getItem() != nullptr &&
+            station->getItem()->getType() == ItemType::Plate &&
+            player.getHeldItem() != nullptr &&
+            player.getHeldItem()->getType() != ItemType::Plate)
+        {
+            return game.handleAction(
+                playerId,
+                ActionType::Plate,
+                stationId
+            );
+        }
+
         if (player.isHoldingItem() &&
             !station->isOccupied())
         {
@@ -213,21 +262,42 @@ bool interact(
     if (station->getType() ==
         StationType::ServingStation)
     {
-        if (station->isOccupied() &&
-            game.handleAction(
-                playerId,
-                ActionType::Serve,
-                stationId))
-        {
-            return true;
-        }
-
+        // If the player is carrying a plate, one press both places
+        // and submits a valid dish.
         if (player.isHoldingItem() &&
             !station->isOccupied())
         {
+            if (!game.handleAction(
+                    playerId,
+                    ActionType::Drop,
+                    stationId))
+            {
+                return false;
+            }
+
             return game.handleAction(
                 playerId,
-                ActionType::Drop,
+                ActionType::Serve,
+                stationId
+            );
+        }
+
+        if (!player.isHoldingItem() &&
+            station->isOccupied())
+        {
+            // First try to submit. If the recipe is invalid, let the
+            // player recover the plate instead of trapping it here.
+            if (game.handleAction(
+                    playerId,
+                    ActionType::Serve,
+                    stationId))
+            {
+                return true;
+            }
+
+            return game.handleAction(
+                playerId,
+                ActionType::Pickup,
                 stationId
             );
         }
@@ -287,7 +357,7 @@ void applyCommand(
         case NetCommand::Tomato:
             game.takeIngredient(
                 playerId,
-                1,
+                2,
                 ItemType::Tomato
             );
             break;
@@ -295,7 +365,7 @@ void applyCommand(
         case NetCommand::Bun:
             game.takeIngredient(
                 playerId,
-                1,
+                3,
                 ItemType::Bun
             );
             break;
@@ -303,7 +373,7 @@ void applyCommand(
         case NetCommand::Patty:
             game.takeIngredient(
                 playerId,
-                1,
+                4,
                 ItemType::Patty
             );
             break;
@@ -417,7 +487,7 @@ int main()
 
     game.placeItemAtStation(
         &plate,
-        4
+        7
     );
 
     Address playerAddress[MAX_PLAYERS]{};
