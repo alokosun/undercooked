@@ -6,7 +6,7 @@
 
 constexpr int MAX_PLAYERS = 2;
 constexpr int MAX_ORDERS = 2;
-constexpr int MAX_STATIONS = 9;
+constexpr int MAX_STATIONS = 12;
 
 constexpr int DEFAULT_MAP_WIDTH = 10;
 constexpr int DEFAULT_MAP_HEIGHT = 8;
