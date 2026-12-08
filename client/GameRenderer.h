@@ -24,11 +24,22 @@ private:
     sf::Font font;
     bool fontLoaded;
 
+    // Presentation-only state; never modifies the authoritative snapshot.
+    int polishLocalPlayerId = 0;
+    bool polishScoreKnown = false;
+    int polishPreviousScore = 0;
+    int polishScoreGain = 0;
+    float polishScoreTimer = 0.f;
+    float polishPhase = 0.f;
+    void drawPolishEffects(sf::RenderWindow& window, const GameSnapshot& snapshot);
+
+
     float orderPopTimers[MAX_ORDERS];
     int previousOrderCount;
 
 public:
     GameRenderer();
+    void setLocalPlayerId(int id) { polishLocalPlayerId = id; }
 
     void update(
         const GameSnapshot& snapshot,
