@@ -96,7 +96,9 @@ int main()
         << "(-67, -67) holding a tomato"
         << std::endl;
 
-    test.player1 = PlayerSnapshot {
+    test.playerCount = 2;
+
+    test.players[0] = PlayerSnapshot {
         67,
         -67,
         -67,
@@ -105,7 +107,7 @@ int main()
         PlayerAction::Chopping
     };
 
-    test.player2 = PlayerSnapshot {
+    test.players[1] = PlayerSnapshot {
         1,
         69,
         69,
@@ -265,7 +267,7 @@ int main()
 
     std::cout
         << "Player 1 facing preserved: "
-        << (testDecode.player1.facing ==
+        << (testDecode.players[0].facing ==
                     Direction::Left
                 ? "PASS"
                 : "FAIL")
@@ -273,7 +275,7 @@ int main()
 
     std::cout
         << "Player 2 facing preserved: "
-        << (testDecode.player2.facing ==
+        << (testDecode.players[1].facing ==
                     Direction::Right
                 ? "PASS"
                 : "FAIL")
@@ -281,7 +283,7 @@ int main()
 
     std::cout
         << "Player 1 action preserved: "
-        << (testDecode.player1.currentAction ==
+        << (testDecode.players[0].currentAction ==
                     PlayerAction::Chopping
                 ? "PASS"
                 : "FAIL")
@@ -289,7 +291,7 @@ int main()
 
     std::cout
         << "Player 2 action preserved: "
-        << (testDecode.player2.currentAction ==
+        << (testDecode.players[1].currentAction ==
                     PlayerAction::Cooking
                 ? "PASS"
                 : "FAIL")
@@ -311,7 +313,7 @@ int main()
 
     std::cout
         << "Player 1 held item preserved: "
-        << (testDecode.player1.heldItemType ==
+        << (testDecode.players[0].heldItemType ==
                     ItemType::Tomato
                 ? "PASS"
                 : "FAIL")
@@ -319,7 +321,7 @@ int main()
 
     std::cout
         << "Player 2 held item preserved: "
-        << (testDecode.player2.heldItemType ==
+        << (testDecode.players[1].heldItemType ==
                     ItemType::Plate
                 ? "PASS"
                 : "FAIL")

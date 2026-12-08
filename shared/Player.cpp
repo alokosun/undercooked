@@ -108,3 +108,7 @@ void Player::updateAction(float deltaTime)
         currentAction = PlayerAction::Idle;
     }
 }
+float Player::getActionTimeRemaining() const
+{
+    return actionTimeRemaining;
+}

@@ -41,6 +41,7 @@ private:
     int nextItemId;
 
     int score;
+    int secondsUntilNextOrder;
 
 public:
     GameState();

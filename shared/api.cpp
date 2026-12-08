@@ -508,28 +508,6 @@ short Network_API::find_client(short client_id) {
     return -1;
 }
 
-bool Network_API::remove_client_index(LeaveReason reason, short index) {
-    std::cout << "Removing client at address " << clients[index].address.to_string() << " for reason" << to_string(reason) << std::endl;
-    departed_clients[index] = reason;
-    clients.erase(clients.begin() + index);
-    return true;
-}
-
-/*
-uint8_t* broadcast_snapshot(const OrderSnapshot& s) {
-    size_t capacity = MAX_PACKET_SIZE;
-    uint8_t buffer[capacity];
-    Buffer_Writer w = Buffer_Writer(buffer, capacity);
-
-    encode(w, to_protocol(s));
-
-    //TODO: IMPLEMENT NETWORKING
-    //THIS IS TEMPORARY AND DOES CAUSE A MEMORY LEAK
-    return buffer;
-
-    delete[] buffer;
-}
-*/
 
 // ============================================================
 // ORDER SNAPSHOT to/from protocol
@@ -569,6 +547,7 @@ UDP_StationSnapshot to_protocol(const StationSnapshot& s)
         s.occupied,
         uint8_t(s.itemType),
         uint8_t(s.itemState),
+        s.plateContents,
         to_uint16(s.cookingTimeRemaining)
     };
 }
@@ -580,6 +559,7 @@ StationSnapshot from_protocol(const UDP_StationSnapshot& su)
         su.occupied,
         ItemType(su.item_type),
         ItemState(su.item_state),
+        su.plate_contents,
         int(su.cooking_time_remaining)
     };
 }
@@ -668,7 +648,10 @@ UDP_PlayerSnapshot to_protocol(const PlayerSnapshot& s)
         to_int16(s.y),
         uint8_t(s.facing),
         uint8_t(s.heldItemType),
-        player_action_to_flags(s.currentAction)
+        uint8_t(s.heldItemState),
+        s.heldPlateContents,
+        player_action_to_flags(s.currentAction),
+        to_uint8(static_cast<int>(s.actionTimeRemaining * 10.0f))
     };
 }
 
@@ -683,10 +666,19 @@ PlayerSnapshot from_protocol(const UDP_PlayerSnapshot& su)
     snapshot.heldItemType =
         static_cast<ItemType>(su.held);
 
+    snapshot.heldItemState =
+        static_cast<ItemState>(su.held_state);
+
+    snapshot.heldPlateContents =
+        su.held_plate_contents;
+
     snapshot.facing =
         static_cast<Direction>(su.facing);
 
     flags_to_player_action(snapshot, su.flags);
+
+    snapshot.actionTimeRemaining =
+        static_cast<float>(su.action_time_tenths) / 10.0f;
 
     return snapshot;
 }
@@ -770,7 +762,10 @@ GameSnapshot from_protocol(const UDP_Snapshot& su)
     // Players
     // -----------------------------
 
-    for (int i = 0; i < su.num_players; i++) {
+    s.playerCount =
+        std::min<int>(su.num_players, MAX_PLAYERS);
+
+    for (int i = 0; i < s.playerCount; i++) {
         s.players[i] = from_protocol(su.players[i]);
     }
 

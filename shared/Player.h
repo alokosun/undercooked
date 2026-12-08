@@ -62,6 +62,7 @@ public:
 
     void startAction(PlayerAction action, float duration);
     void updateAction(float deltaTime);
+    float getActionTimeRemaining() const;
 };
 
 #endif

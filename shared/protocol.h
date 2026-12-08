@@ -36,6 +36,7 @@
 #include "Player.h"
 #include "Map.h"
 #include "Settings.h"
+#include "Settings.h"
 
 const short PROTOCOL_VERSION = 1;
 const short INPUT_REDUNDANCY = 4;
@@ -165,7 +166,10 @@ struct UDP_PlayerSnapshot {
   int16_t x = 0, y = 0;  // fixed point, see cfg::kPosScale
   uint8_t facing = 0;
   uint8_t held = 0;      // 0 = nothing
+  uint8_t held_state = 0;
+  uint8_t held_plate_contents = 0;
   uint8_t flags = 0;
+  uint8_t action_time_tenths = 0;
 };
 
 struct UDP_OrderSnapshot {
@@ -181,6 +185,7 @@ struct UDP_StationSnapshot {
     bool occupied = false;
     uint8_t item_type = 255;
     uint8_t item_state = 255;
+    uint8_t plate_contents = 0;
     uint16_t cooking_time_remaining = 0;
 };
 

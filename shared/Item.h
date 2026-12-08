@@ -1,6 +1,7 @@
 #ifndef ITEM_H
 #define ITEM_H
 #include <vector>
+#include <cstdint>
 
 enum class ItemType
 {
@@ -57,6 +58,8 @@ public:
 
     bool addToPlate(ItemType itemType, ItemState itemState);
     const std::vector<PlateIngredient>& getContents() const;
+    uint8_t getPlateContentsMask() const;
+    void clearPlate();
 };
 
 #endif

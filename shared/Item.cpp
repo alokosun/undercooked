@@ -52,6 +52,39 @@ const std::vector<PlateIngredient>& Item::getContents() const
     return contents;
 }
 
+
+uint8_t Item::getPlateContentsMask() const
+{
+    if (type != ItemType::Plate)
+    {
+        return 0;
+    }
+
+    uint8_t mask = 0;
+
+    for (const PlateIngredient& ingredient : contents)
+    {
+        switch (ingredient.type)
+        {
+            case ItemType::Lettuce: mask |= 1 << 0; break;
+            case ItemType::Tomato:  mask |= 1 << 1; break;
+            case ItemType::Bun:     mask |= 1 << 2; break;
+            case ItemType::Patty:   mask |= 1 << 3; break;
+            default: break;
+        }
+    }
+
+    return mask;
+}
+
+void Item::clearPlate()
+{
+    if (type == ItemType::Plate)
+    {
+        contents.clear();
+    }
+}
+
 RecipeType Item::getRecipeType() const
 {
     if (type != ItemType::Plate)

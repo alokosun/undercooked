@@ -13,9 +13,12 @@ struct PlayerSnapshot
     float x;
     float y;
     ItemType heldItemType = ItemType::None;
+    ItemState heldItemState = ItemState::Raw;
+    uint8_t heldPlateContents = 0;
 
     Direction facing = Direction::Down;
     PlayerAction currentAction = PlayerAction::Idle;
+    float actionTimeRemaining = 0.0f;
 };
 
 struct StationSnapshot
@@ -24,6 +27,7 @@ struct StationSnapshot
     bool occupied;
     ItemType itemType;
     ItemState itemState;
+    uint8_t plateContents = 0;
     int cookingTimeRemaining;
 };
 

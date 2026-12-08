@@ -7,16 +7,36 @@ GameState::GameState()
           Player(2, 8, 6)
       },
       nextItemId(1),
-      score(0)
+      score(0),
+      secondsUntilNextOrder(25)
 {
-    stations.emplace_back(1, StationType::IngredientStation, 2, 2);
-    stations.emplace_back(2, StationType::ChoppingStation, 4, 2);
-    stations.emplace_back(3, StationType::Stove, 6, 2);
-    stations.emplace_back(4, StationType::PlateStation, 6, 4);
-    stations.emplace_back(5, StationType::ServingStation, 7, 4);
+    // Ingredient stations are grouped along the south side.
+    stations.emplace_back(1, StationType::IngredientStation, 1, 6, ItemType::Lettuce);
+    stations.emplace_back(2, StationType::IngredientStation, 2, 6, ItemType::Tomato);
+    stations.emplace_back(3, StationType::IngredientStation, 3, 6, ItemType::Bun);
+    stations.emplace_back(4, StationType::IngredientStation, 4, 6, ItemType::Patty);
 
-    orders.emplace_back(1, RecipeType::Salad, 60);
-    orders.emplace_back(2, RecipeType::Burger, 90);
+    // Prep counters are distributed through the kitchen instead of
+    // forming one long wall, preserving more interesting movement paths.
+    stations.emplace_back(5, StationType::Counter, 3, 2);
+    stations.emplace_back(6, StationType::Counter, 7, 2);
+
+    // Plate and serving stations stay on the right-side work island.
+    stations.emplace_back(7, StationType::PlateStation, 6, 4);
+    stations.emplace_back(8, StationType::ServingStation, 7, 4);
+
+    // Processing stations.
+    stations.emplace_back(9, StationType::ChoppingStation, 4, 2);
+    stations.emplace_back(10, StationType::Stove, 6, 2);
+
+    // Additional prep counters restore the fuller original kitchen shape.
+    stations.emplace_back(11, StationType::Counter, 2, 4);
+    stations.emplace_back(12, StationType::Counter, 4, 4);
+
+    // Start with one order, then introduce the second order later.
+    // This gives the game an Overcooked-style order flow instead of
+    // dumping every order on screen immediately.
+    orders.emplace_back(1, RecipeType::Salad, 120);
 }
 
 Player* GameState::getPlayer(int playerId)
@@ -70,6 +90,26 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
         return false;
     }
 
+    // Update facing before collision checks. A blocked movement command
+    // therefore turns the chef in place, which makes station interaction
+    // feel much more natural when standing beside a counter.
+    if (dx > 0)
+    {
+        player->setFacing(Direction::Right);
+    }
+    else if (dx < 0)
+    {
+        player->setFacing(Direction::Left);
+    }
+    else if (dy > 0)
+    {
+        player->setFacing(Direction::Down);
+    }
+    else if (dy < 0)
+    {
+        player->setFacing(Direction::Up);
+    }
+
     int newX = player->getX() + dx;
     int newY = player->getY() + dy;
 
@@ -90,23 +130,6 @@ bool GameState::movePlayer(int playerId, int dx, int dy)
         {
             return false;
         }
-    }
-
-    if (dx > 0)
-    {
-        player->setFacing(Direction::Right);
-    }
-    else if (dx < 0)
-    {
-        player->setFacing(Direction::Left);
-    }
-    else if (dy > 0)
-    {
-        player->setFacing(Direction::Down);
-    }
-    else if (dy < 0)
-    {
-        player->setFacing(Direction::Up);
     }
 
     player->setPosition(newX, newY);
@@ -259,6 +282,14 @@ bool GameState::takeIngredient(
 
     if (type == ItemType::None ||
         type == ItemType::Plate)
+    {
+        return false;
+    }
+
+    // Ingredient stations are dedicated. A lettuce station cannot
+    // dispense a tomato, etc.
+    if (station->getIngredientType() != ItemType::None &&
+        station->getIngredientType() != type)
     {
         return false;
     }
@@ -431,17 +462,9 @@ bool GameState::serveOrder(int playerId, int stationId)
 
     Station* station = getStation(stationId);
 
-    if (station == nullptr)
-    {
-        return false;
-    }
-
-    if (station->getType() != StationType::ServingStation)
-    {
-        return false;
-    }
-
-    if (!station->isOccupied())
+    if (station == nullptr ||
+        station->getType() != StationType::ServingStation ||
+        !station->isOccupied())
     {
         return false;
     }
@@ -476,7 +499,34 @@ bool GameState::serveOrder(int playerId, int stationId)
             }
 
             order.complete();
-            station->removeItem();
+
+            // Serving consumes the dish but not the physical plate.
+            // Clear the old ingredients and return the clean plate to
+            // the plate station so a later order can also be completed.
+            Item* servedPlate = station->removeItem();
+            servedPlate->clearPlate();
+
+            Station* plateStation = nullptr;
+            for (int id = 1; id <= MAX_STATIONS; id++)
+            {
+                Station* candidate = getStation(id);
+                if (candidate != nullptr &&
+                    candidate->getType() == StationType::PlateStation)
+                {
+                    plateStation = candidate;
+                    break;
+                }
+            }
+
+            if (plateStation != nullptr && !plateStation->isOccupied())
+            {
+                plateStation->placeItem(servedPlate);
+            }
+            else
+            {
+                // Extremely defensive fallback: do not lose the plate.
+                station->placeItem(servedPlate);
+            }
 
             return true;
         }
@@ -497,6 +547,23 @@ void GameState::updateOrders(int seconds)
     for (Order& order : orders)
     {
         order.updateTimer(seconds);
+    }
+
+    if (orders.size() < MAX_ORDERS)
+    {
+        secondsUntilNextOrder -= seconds;
+
+        if (secondsUntilNextOrder <= 0)
+        {
+            addOrder(
+                RecipeType::Burger,
+                150
+            );
+
+            // No more recipes are queued right now, but keeping
+            // this positive avoids repeated attempts every tick.
+            secondsUntilNextOrder = 9999;
+        }
     }
 }
 
@@ -612,13 +679,13 @@ bool GameState::handleAction(int playerId, ActionType action, int targetId)
 GameSnapshot GameState::getSnapshot() const
 {
     GameSnapshot snapshot{};
-    
+
     // ========================================================
     // Players
     // ========================================================
-    
+
     snapshot.playerCount = 0;
-    
+
     for (int i = 0; i < MAX_PLAYERS; i++)
     {
         const Player& player = players[i];
@@ -634,11 +701,21 @@ GameSnapshot GameState::getSnapshot() const
 
         snapshot.players[i].heldItemType =
             ItemType::None;
+        snapshot.players[i].heldItemState =
+            ItemState::Raw;
 
         if (player.isHoldingItem())
         {
             snapshot.players[i].heldItemType =
                 player.getHeldItem()->getType();
+            snapshot.players[i].heldItemState =
+                player.getHeldItem()->getState();
+
+            if (player.getHeldItem()->getType() == ItemType::Plate)
+            {
+                snapshot.players[i].heldPlateContents =
+                    player.getHeldItem()->getPlateContentsMask();
+            }
         }
 
         snapshot.players[i].facing =
@@ -647,17 +724,15 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.players[i].currentAction =
             player.getCurrentAction();
 
+        snapshot.players[i].actionTimeRemaining =
+            player.getActionTimeRemaining();
+
         snapshot.playerCount++;
     }
-
 
     // ========================================================
     // Stations
     // ========================================================
-
-    // Only include stations that currently contain an item.
-    // Empty stations do not need to be repeatedly transmitted,
-    // because their location/type are already defined by the map.
 
     snapshot.stationCount = 0;
 
@@ -679,12 +754,13 @@ GameSnapshot GameState::getSnapshot() const
             station.getId();
 
         snapshot.stations[i].occupied =
-            station.isOccupied();
+            true;
 
         snapshot.stations[i].cookingTimeRemaining =
             station.getCookingTimeRemaining();
 
-        Item* item = station.getItem();
+        Item* item =
+            station.getItem();
 
         if (item != nullptr)
         {
@@ -693,25 +769,36 @@ GameSnapshot GameState::getSnapshot() const
 
             snapshot.stations[i].itemState =
                 item->getState();
+
+            if (item->getType() == ItemType::Plate)
+            {
+                snapshot.stations[i].plateContents =
+                    item->getPlateContentsMask();
+            }
         }
 
         snapshot.stationCount++;
     }
-
 
     // ========================================================
     // Orders
     // ========================================================
 
     snapshot.orderCount =
-        static_cast<int>(orders.size());
+        static_cast<int>(
+            orders.size()
+        );
 
-    if (snapshot.orderCount > MAX_ORDERS)
+    if (snapshot.orderCount >
+        MAX_ORDERS)
     {
-        snapshot.orderCount = MAX_ORDERS;
+        snapshot.orderCount =
+            MAX_ORDERS;
     }
 
-    for (int i = 0; i < snapshot.orderCount; i++)
+    for (int i = 0;
+         i < snapshot.orderCount;
+         i++)
     {
         snapshot.orders[i].orderId =
             orders[i].getId();
@@ -728,11 +815,6 @@ GameSnapshot GameState::getSnapshot() const
         snapshot.orders[i].expired =
             orders[i].isExpired();
     }
-
-
-    // ========================================================
-    // Score
-    // ========================================================
 
     snapshot.score = score;
 

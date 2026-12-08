@@ -82,7 +82,7 @@ std::string to_string(const PlayerSnapshot& s)
         return str + "nothing";
     }
 
-    return str + to_string(s.heldItemType);
+    return str + to_string(s.heldItemState) + " " + to_string(s.heldItemType);
 }
 
 

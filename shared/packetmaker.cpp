@@ -78,7 +78,10 @@ void encode(Buffer_Writer& w, const UDP_PlayerSnapshot& s) {
     w.i16(s.y);
     w.u8(s.facing);
     w.u8(s.held);
+    w.u8(s.held_state);
+    w.u8(s.held_plate_contents);
     w.u8(s.flags);
+    w.u8(s.action_time_tenths);
 }
 void decode (Buffer_Reader& r, UDP_PlayerSnapshot& s) {
     s.id = r.u8();
@@ -86,7 +89,10 @@ void decode (Buffer_Reader& r, UDP_PlayerSnapshot& s) {
     s.y = r.i16();
     s.facing = r.u8();
     s.held = r.u8();
+    s.held_state = r.u8();
+    s.held_plate_contents = r.u8();
     s.flags = r.u8();
+    s.action_time_tenths = r.u8();
 }
 
 //ORDER SNAPSHOT
@@ -111,6 +117,7 @@ void encode(Buffer_Writer& w, const UDP_StationSnapshot& s) {
     w.boolean(s.occupied);
     w.u8(s.item_type);
     w.u8(s.item_state);
+    w.u8(s.plate_contents);
     w.u16(s.cooking_time_remaining);
 }
 void decode(Buffer_Reader& r, UDP_StationSnapshot& s) {
@@ -118,5 +125,6 @@ void decode(Buffer_Reader& r, UDP_StationSnapshot& s) {
     s.occupied = r.boolean();
     s.item_type = r.u8();
     s.item_state = r.u8();
+    s.plate_contents = r.u8();
     s.cooking_time_remaining = r.u16();
 }

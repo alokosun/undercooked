@@ -87,7 +87,6 @@ class Network_API {
         bool remove_client_index(LeaveReason reason, short index);
 };
 
-//uint8_t* broadcast_snapshot(const OrderSnapshot& s);
 UDP_OrderSnapshot to_protocol (const OrderSnapshot& s);
 OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
 
