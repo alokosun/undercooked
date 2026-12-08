@@ -38,8 +38,7 @@
 #include "Settings.h"
 #include "Settings.h"
 
-const short PROTOCOL_VERSION = 1;
-const short INPUT_REDUNDANCY = 4;
+const short PROTOCOL_VERSION = 2;
 
 using PlayerId = uint8_t;
 const PlayerId InvalidPlayer = 0xFF;

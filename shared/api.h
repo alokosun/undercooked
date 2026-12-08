@@ -55,14 +55,14 @@ class Network_API {
         bool next_TCP_message(Frame& F, short client_id = INVALID_ID);
         bool send_TCP_Ping(short client_id = INVALID_ID);
         bool send_TCP_PingReturn(short client_id = INVALID_ID);
-        bool send_TCP_Hello();
+        bool send_TCP_Hello(const std::string& name);
         bool send_TCP_Welcome(short client_id = INVALID_ID);
         bool send_TCP_Reject(RejectReason reason, short client_id = INVALID_ID);
         bool send_TCP_LobbyState(const std::vector<Lobbied_Player>& lobbied_players, short client_id = INVALID_ID);
         bool send_TCP_Ready();
         bool send_TCP_Start(const Map& m, short client_id = INVALID_ID);
         bool send_TCP_Leave();
-        bool send_TCP_PlayerLeft(LeaveReason reason, short client_id = INVALID_ID);
+        bool send_TCP_PlayerLeft(LeaveReason reason, short id_left, short client_id = INVALID_ID);
 
         bool next_UDP_message(Datagram& D, short client_id = INVALID_ID);
         bool send_UDP_Ping(short client_id = INVALID_ID);
@@ -120,6 +120,9 @@ GameSnapshot from_protocol(const UDP_Snapshot& su);
 
 TCP_Start to_protocol(const Map& m);
 Map from_protocol(const TCP_Start& s);
+
+TCP_LobbyState to_protocol(const std::vector<Lobbied_Player>& players);
+void from_protocol(const TCP_LobbyState& state, std::vector<Lobbied_Player>& output);
 
 uint8_t to_uint8(int i);
 uint16_t to_uint16(int i);

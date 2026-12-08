@@ -252,6 +252,112 @@ bool Network_API::send_TCP_PingReturn(short client_id) {
     return TCP_queue(TcpType::PingReturn, buffer, W.size(), client_id);
 }
 
+bool Network_API::send_TCP_Hello(const std::string& name) {
+    if (host) return false; //client only
+
+    if (name.size() > NAME_LENGTH_LIMIT) {
+        std::cerr << "Name too long" << std::endl;
+        return false;
+    }
+
+    TCP_Hello hello {};
+    hello.name = name;
+
+    size_t len = NAME_LENGTH_LIMIT + 5;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+
+    encode(w, hello);
+    return TCP_queue(TcpType::Hello, buffer, w.size());
+}
+
+bool Network_API::send_TCP_Welcome(short client_id) {
+    if (!host) return false; //host only
+
+    TCP_Welcome welcome = {client_id};
+    size_t len = 20;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    encode(w, welcome);
+    return TCP_queue(TcpType::Welcome, buffer, w.size(), client_id);
+}
+
+bool Network_API::send_TCP_Reject(RejectReason reason, short client_id) {
+    if (!host) return false; //host only
+    
+    TCP_Reject reject {};
+    reject.reason = reason;
+
+    size_t len = 10;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    encode(w, reject);
+    return TCP_queue(TcpType::Reject, buffer, w.size(), client_id);
+}
+
+bool Network_API::send_TCP_LobbyState(const std::vector<Lobbied_Player>& lobbied_players, short client_id) {
+    if (!host) return false; //host only
+
+    TCP_LobbyState state = to_protocol(lobbied_players);
+
+    size_t len = MAX_TCP_SIZE;
+    uint8_t buffer[len];
+
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    encode(w, state);
+
+    return TCP_queue(TcpType::LobbyState, buffer, w.size(), client_id);
+}
+
+bool Network_API::send_TCP_Ready() {
+    if (host) return false; //client only
+
+    TCP_Ready R = {true};
+    size_t len = 5;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    encode(w, R);
+
+    return TCP_queue(TcpType::Ready, buffer, w.size());
+
+}
+
+bool Network_API::send_TCP_Start(const Map& m, short client_id) {
+    if (!host) return false; //host only
+
+    TCP_Start start = to_protocol(m);
+    size_t len = MAX_TCP_SIZE;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+    encode(w, start);
+
+    return TCP_queue(TcpType::Start, buffer, w.size(), client_id);
+}
+
+bool Network_API::send_TCP_Leave() {
+    if (host) return false; //client only
+
+    size_t len = 2;
+    uint8_t buffer[len];
+    return TCP_queue(TcpType::Leave, buffer, 0);
+}
+
+bool Network_API::send_TCP_PlayerLeft(LeaveReason reason, short id_left, short client_id) {
+    if (!host) return false; //host only
+
+    TCP_PlayerLeft pl {};
+    pl.id = id_left;
+    pl.reason = reason;
+
+    size_t len = 20;
+    uint8_t buffer[len];
+    Buffer_Writer w = Buffer_Writer(buffer, len);
+
+    encode(w, pl);
+
+    return TCP_queue(TcpType::PlayerLeft, buffer, w.size(), client_id);
+}
+
 bool Network_API::next_UDP_message(Datagram& D, short client_id) {
     //set target
     Connection* target = &UDP;
@@ -843,6 +949,10 @@ GameSnapshot from_protocol(const UDP_Snapshot& su)
     return s;
 }
 
+// ============================================================
+// STARTING MAP to/from protocol
+// ============================================================
+
 TCP_Start to_protocol(const Map& m) {
     TCP_Start s {};
     s.height = m.getHeight();
@@ -868,6 +978,34 @@ Map from_protocol(const TCP_Start& s) {
     return Map(s.width, s.height, tiles);
 }
 
+// ============================================================
+// LOBBY STATE to/from protocol
+// ============================================================
+
+TCP_LobbyState to_protocol(const std::vector<Lobbied_Player>& players) {
+    TCP_LobbyState out {};
+    out.num_players = players.size();
+    for (unsigned int i = 0; i < players.size(); i++) {
+        TCP_LobbyPlayer p {};
+        p.id = players[i].id;
+        p.name = players[i].name;
+        p.ready = players[i].ready;
+        
+        out.players[i] = p;
+    }
+    return out;
+}
+
+void from_protocol(const TCP_LobbyState& state, std::vector<Lobbied_Player>& output) {
+    output.clear();
+    for (int i = 0; i < state.num_players; i++) {
+        Lobbied_Player p {};
+        p.id = state.players[i].id;
+        p.name = state.players[i].name;
+        p.ready = state.players[i].ready;
+        output.push_back(p);
+    }
+}
 
 // ============================================================
 // UNIT CONVERSIONS

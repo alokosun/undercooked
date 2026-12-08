@@ -38,7 +38,7 @@ int main() {
             else i++;
         }
 
-        std::vector<int> clients_with_messages;
+        std::vector<short> clients_with_messages;
         net.update(clients_with_messages);
 
         // UDP registration is handled internally by Network_API::UDP_receive().
