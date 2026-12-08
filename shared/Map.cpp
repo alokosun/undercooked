@@ -11,7 +11,7 @@ Map::Map()
 
         {TileType::Wall, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Wall},
 
-        {TileType::Wall, TileType::Floor, TileType::IngredientStation, TileType::Counter, TileType::ChoppingStation, TileType::Floor, TileType::Stove, TileType::Counter, TileType::Floor, TileType::Wall},
+        {TileType::Wall, TileType::Floor, TileType::Floor, TileType::Counter, TileType::ChoppingStation, TileType::Floor, TileType::Stove, TileType::Counter, TileType::Floor, TileType::Wall},
 
         {TileType::Wall, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Wall},
 
@@ -19,7 +19,7 @@ Map::Map()
 
         {TileType::Wall, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Wall},
 
-        {TileType::Wall, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Wall},
+        {TileType::Wall, TileType::IngredientStation, TileType::IngredientStation, TileType::IngredientStation, TileType::IngredientStation, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Floor, TileType::Wall},
 
         {TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall, TileType::Wall}
     };
