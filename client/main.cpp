@@ -43,9 +43,9 @@ bool sendCommand(
     IoResult sent =
         udp_send(
             udpSocket,
+            server,
             packet,
-            sizeof(packet),
-            server
+            sizeof(packet)
         );
 
     return sent.result == Result::Ok;
@@ -203,8 +203,7 @@ int main(int argc, char* argv[])
 
     sf::RenderWindow window(
         sf::VideoMode(
-            10 * TILE_SIZE,
-            600
+            940, 600
         ),
         "Undercooked - Network Client"
     );
@@ -212,6 +211,7 @@ int main(int argc, char* argv[])
     window.setFramerateLimit(60);
 
     GameRenderer renderer;
+    renderer.setLocalPlayerId(static_cast<int>(playerId));
 
     GameSnapshot latestSnapshot{};
     latestSnapshot.playerCount = 0;

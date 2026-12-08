@@ -421,9 +421,9 @@ bool sendSnapshot(
     IoResult sent =
         udp_send(
             udpSocket,
+            destination,
             packet,
-            writer.size() + 1,
-            destination
+            writer.size() + 1
         );
 
     return sent.result == Result::Ok;
