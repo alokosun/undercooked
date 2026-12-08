@@ -13,9 +13,14 @@
 #ifdef _WIN32 //windows
   #include <winsock2.h>
   #include <ws2tcpip.h>
+  #include <mstcpip.h>
   using Socket = SOCKET;
   using SocketLength = int;
   const Socket BAD_SOCKET = INVALID_SOCKET;
+
+  #ifndef SIO_UDP_CONNRESET
+  #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+  #endif
 
 #else //linux
   #include <sys/types.h>

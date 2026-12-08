@@ -274,7 +274,7 @@ bool Network_API::send_TCP_Hello(const std::string& name) {
 bool Network_API::send_TCP_Welcome(short client_id) {
     if (!host) return false; //host only
 
-    TCP_Welcome welcome = {client_id};
+    TCP_Welcome welcome = {static_cast<uint8_t>(client_id)};
     size_t len = 20;
     uint8_t buffer[len];
     Buffer_Writer w = Buffer_Writer(buffer, len);
@@ -339,6 +339,8 @@ bool Network_API::send_TCP_Leave() {
 
     size_t len = 2;
     uint8_t buffer[len];
+    buffer[0] = 0;
+    buffer[1] = 0;
     return TCP_queue(TcpType::Leave, buffer, 0);
 }
 
@@ -644,6 +646,8 @@ bool Network_API::remove_client_index(LeaveReason reason, short index)
     }
 
     close_socket(clients[index].socket);
+
+    departed_clients[clients[index].ID] = reason;
 
     clients.erase(
         clients.begin() + index
@@ -957,8 +961,8 @@ TCP_Start to_protocol(const Map& m) {
     TCP_Start s {};
     s.height = m.getHeight();
     s.width = m.getWidth();
-    for (unsigned int h = 0; h < m.getHeight(); h++) {
-        for (unsigned int w = 0; w < m.getWidth(); w++) {
+    for (int h = 0; h < m.getHeight(); h++) {
+        for (int w = 0; w < m.getWidth(); w++) {
             s.tiles.push_back(static_cast<uint8_t>(m.getTile(w, h)));
         }
     }
