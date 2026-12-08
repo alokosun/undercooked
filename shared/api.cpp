@@ -508,6 +508,21 @@ short Network_API::find_client(short client_id) {
     return -1;
 }
 
+bool Network_API::remove_client_index(LeaveReason reason, short index)
+{
+    if (index < 0 || index >= static_cast<short>(clients.size()))
+    {
+        return false;
+    }
+
+    close_socket(clients[index].socket);
+
+    clients.erase(
+        clients.begin() + index
+    );
+
+    return true;
+}
 
 // ============================================================
 // ORDER SNAPSHOT to/from protocol

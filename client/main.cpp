@@ -43,9 +43,9 @@ bool sendCommand(
     IoResult sent =
         udp_send(
             udpSocket,
+            server,
             packet,
-            sizeof(packet),
-            server
+            sizeof(packet)
         );
 
     return sent.result == Result::Ok;
