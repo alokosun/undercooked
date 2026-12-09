@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "GameRenderer.h"
+#include "LobbyRenderer.h"
 #include "GameSnapshot.h"
 #include "Settings.h"
 #include "api.h"
@@ -78,7 +79,7 @@ int main(int argc, char* argv[])
     std::cout
         << "Connected to "
         << hostname
-        << ". Waiting for Welcome and Start..."
+        << ". Waiting for lobby..."
         << std::endl;
 
     sf::RenderWindow window(
@@ -86,12 +87,16 @@ int main(int argc, char* argv[])
             940,
             600
         ),
-        "Undercooked - Network Client"
+        "Undercooked"
     );
 
     window.setFramerateLimit(60);
 
     GameRenderer renderer;
+    LobbyRenderer lobbyRenderer;
+
+    std::vector<Lobbied_Player>
+        lobbyPlayers;
 
     GameSnapshot latestSnapshot{};
     latestSnapshot.playerCount = 0;
@@ -102,6 +107,10 @@ int main(int argc, char* argv[])
     bool receivedWelcome = false;
     bool receivedStart = false;
     bool hasSnapshot = false;
+    bool readySent = false;
+
+    short localNetworkId =
+        INVALID_ID;
 
     int localGamePlayerId = 0;
 
@@ -112,15 +121,18 @@ int main(int argc, char* argv[])
         float deltaTime =
             frameClock.restart().asSeconds();
 
+        lobbyRenderer.update(
+            deltaTime
+        );
+
         // --------------------------------------------------------
-        // Let Network_API receive/flush TCP and handle UDP
-        // registration internally.
+        // Networking update.
+        // TCP carries lobby/start messages.
+        // UDP registration is handled internally by Network_API.
         // --------------------------------------------------------
         std::vector<short> tcpMessages;
         network.update(tcpMessages);
 
-        // Client-side TCP messages all come from the server,
-        // so no client ID argument is needed here.
         Frame frame{};
 
         while (network.next_TCP_message(
@@ -131,7 +143,8 @@ int main(int argc, char* argv[])
                     frame.type
                 );
 
-            if (type == TcpType::Welcome)
+            if (type ==
+                TcpType::Welcome)
             {
                 TCP_Welcome welcome{};
 
@@ -139,8 +152,11 @@ int main(int argc, char* argv[])
                         frame,
                         &welcome))
                 {
-                    // Grace's network IDs are 0/1.
-                    // GameState/rendering IDs are 1/2.
+                    localNetworkId =
+                        static_cast<short>(
+                            welcome.id
+                        );
+
                     localGamePlayerId =
                         static_cast<int>(
                             welcome.id
@@ -148,17 +164,28 @@ int main(int argc, char* argv[])
 
                     receivedWelcome = true;
 
+                    renderer.setLocalPlayerId(
+                        localGamePlayerId
+                    );
+
                     std::cout
                         << "Assigned as Game Player "
                         << localGamePlayerId
                         << std::endl;
+                }
+            }
+            else if (type ==
+                     TcpType::LobbyState)
+            {
+                std::vector<Lobbied_Player>
+                    updatedLobby;
 
-                    // Keep this if your current GameRenderer has
-                    // setLocalPlayerId(). If it does not, remove
-                    // this one line; networking does not depend on it.
-                    renderer.setLocalPlayerId(
-                        localGamePlayerId
-                    );
+                if (interpret_frame(
+                        frame,
+                        &updatedLobby))
+                {
+                    lobbyPlayers =
+                        updatedLobby;
                 }
             }
             else if (type ==
@@ -175,6 +202,24 @@ int main(int argc, char* argv[])
                         << serverMap.getWidth()
                         << "x"
                         << serverMap.getHeight()
+                        << std::endl;
+                }
+            }
+            else if (type ==
+                     TcpType::PlayerLeft)
+            {
+                TCP_PlayerLeft left{};
+
+                if (interpret_frame(
+                        frame,
+                        &left))
+                {
+                    std::cout
+                        << "Player "
+                        << static_cast<int>(
+                            left.id
+                        )
+                        << " left the lobby."
                         << std::endl;
                 }
             }
@@ -202,7 +247,9 @@ int main(int argc, char* argv[])
         }
 
         // --------------------------------------------------------
-        // SFML input -> UDP_InputPacket through Network_API.
+        // Input.
+        // Before Start: lobby controls only.
+        // After Start: normal gameplay controls.
         // --------------------------------------------------------
         sf::Event event{};
 
@@ -218,6 +265,33 @@ int main(int argc, char* argv[])
             if (event.type !=
                 sf::Event::KeyPressed)
             {
+                continue;
+            }
+
+            if (!receivedStart)
+            {
+                if ((event.key.code ==
+                        sf::Keyboard::Enter ||
+                     event.key.code ==
+                        sf::Keyboard::R) &&
+                    receivedWelcome &&
+                    !readySent)
+                {
+                    if (network.send_TCP_Ready())
+                    {
+                        readySent = true;
+
+                        std::cout
+                            << "Ready!"
+                            << std::endl;
+                    }
+                }
+                else if (event.key.code ==
+                         sf::Keyboard::Escape)
+                {
+                    window.close();
+                }
+
                 continue;
             }
 
@@ -287,9 +361,7 @@ int main(int argc, char* argv[])
                     break;
             }
 
-            if (shouldSend &&
-                receivedWelcome &&
-                receivedStart)
+            if (shouldSend)
             {
                 network.send_UDP_Input(
                     static_cast<uint8_t>(
@@ -299,10 +371,11 @@ int main(int argc, char* argv[])
             }
         }
 
-        // Send a harmless Input(Hello=0) periodically until the
-        // first snapshot arrives. This gives the server a positive
-        // signal that UDP registration is complete and prevents it
-        // from sending snapshots to an unregistered endpoint.
+        // --------------------------------------------------------
+        // Once Start arrives, send a harmless input until the
+        // first authoritative snapshot arrives. This confirms
+        // UDP registration is complete on the server.
+        // --------------------------------------------------------
         if (receivedWelcome &&
             receivedStart &&
             !hasSnapshot &&
@@ -320,45 +393,63 @@ int main(int argc, char* argv[])
         }
 
         // --------------------------------------------------------
-        // Receive authoritative snapshots through Network_API.
+        // Gameplay snapshots.
         // --------------------------------------------------------
-        Datagram datagram{};
-
-        while (network.next_UDP_message(
-            datagram))
+        if (receivedStart)
         {
-            UdpType type =
-                static_cast<UdpType>(
-                    datagram.type
-                );
+            Datagram datagram{};
 
-            if (type ==
-                UdpType::Snapshot)
+            while (network.next_UDP_message(
+                datagram))
             {
-                GameSnapshot snapshot{};
+                UdpType type =
+                    static_cast<UdpType>(
+                        datagram.type
+                    );
 
-                if (interpret_datagram(
-                        datagram,
-                        &snapshot))
+                if (type ==
+                    UdpType::Snapshot)
                 {
-                    latestSnapshot =
-                        snapshot;
+                    GameSnapshot snapshot{};
 
-                    if (!hasSnapshot)
+                    if (interpret_datagram(
+                            datagram,
+                            &snapshot))
                     {
-                        std::cout
-                            << "Receiving authoritative snapshots."
-                            << std::endl;
-                    }
+                        latestSnapshot =
+                            snapshot;
 
-                    hasSnapshot = true;
+                        if (!hasSnapshot)
+                        {
+                            std::cout
+                                << "Receiving authoritative snapshots."
+                                << std::endl;
+                        }
+
+                        hasSnapshot = true;
+                    }
+                }
+                else if (type ==
+                         UdpType::Ping)
+                {
+                    network.send_UDP_PingReturn();
                 }
             }
-            else if (type ==
-                     UdpType::Ping)
-            {
-                network.send_UDP_PingReturn();
-            }
+        }
+
+        // --------------------------------------------------------
+        // Render lobby until the server sends Start.
+        // --------------------------------------------------------
+        if (!receivedStart)
+        {
+            lobbyRenderer.render(
+                window,
+                lobbyPlayers,
+                localNetworkId,
+                readySent
+            );
+
+            continue;
         }
 
         if (hasSnapshot)
@@ -388,8 +479,6 @@ int main(int argc, char* argv[])
         window.display();
     }
 
-    // Queue a clean TCP leave message, give Network_API one update
-    // to flush it, then close both TCP and UDP sockets.
     network.send_TCP_Leave();
 
     std::vector<short> finalMessages;

@@ -1,8 +1,8 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <vector>
-#include <algorithm>
 
 #include "GameState.h"
 #include "Item.h"
@@ -390,7 +390,6 @@ int main()
 {
     GameState game;
 
-    // Plate must exist at the plate station for recipes.
     Item plate(
         10000,
         ItemType::Plate
@@ -412,6 +411,66 @@ int main()
     }
 
     std::vector<short> clientIds;
+    std::vector<Lobbied_Player> lobbyPlayers;
+
+    bool gameStarted = false;
+
+    bool udpReady[MAX_PLAYERS]{
+        false,
+        false
+    };
+
+    auto broadcastLobby =
+        [&]()
+        {
+            for (short clientId : clientIds)
+            {
+                network.send_TCP_LobbyState(
+                    lobbyPlayers,
+                    clientId
+                );
+            }
+        };
+
+    auto removeLobbyPlayer =
+        [&](short clientId)
+        {
+            lobbyPlayers.erase(
+                std::remove_if(
+                    lobbyPlayers.begin(),
+                    lobbyPlayers.end(),
+                    [&](const Lobbied_Player& player)
+                    {
+                        return player.id ==
+                            clientId;
+                    }
+                ),
+                lobbyPlayers.end()
+            );
+        };
+
+    auto allPlayersReady =
+        [&]()
+        {
+            if (lobbyPlayers.size() <
+                static_cast<std::size_t>(
+                    MAX_PLAYERS
+                ))
+            {
+                return false;
+            }
+
+            for (const auto& player :
+                 lobbyPlayers)
+            {
+                if (!player.ready)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        };
 
     std::cout
         << "Undercooked authoritative server running."
@@ -439,30 +498,25 @@ int main()
     auto lastBroadcast =
         std::chrono::steady_clock::now();
 
-    // We only start sending snapshots to a client after receiving
-    // at least one UDP Input datagram from it. This avoids sending
-    // to an endpoint before UDP registration has completed.
-    bool udpReady[MAX_PLAYERS]{
-        false,
-        false
-    };
-
     while (true)
     {
         // --------------------------------------------------------
-        // Accept new TCP clients.
-        // Network_API assigns IDs 0 and 1.
-        // GameState uses IDs 1 and 2, so gamePlayerId = clientId + 1.
+        // Accept players while the lobby is open.
         // --------------------------------------------------------
-        if (clientIds.size() <
-            static_cast<std::size_t>(MAX_PLAYERS))
+        if (!gameStarted &&
+            clientIds.size() <
+                static_cast<std::size_t>(
+                    MAX_PLAYERS
+                ))
         {
             short newClientId =
                 network.TCP_connect_with_client();
 
             if (newClientId != INVALID_ID)
             {
-                clientIds.push_back(newClientId);
+                clientIds.push_back(
+                    newClientId
+                );
 
                 std::cout
                     << "TCP client connected with network ID "
@@ -474,49 +528,77 @@ int main()
             }
         }
 
-        // Poll TCP and UDP sockets owned by Network_API.
-        std::vector<short> clientsWithTcpMessages;
-        network.update(clientsWithTcpMessages);
+        std::vector<short>
+            clientsWithTcpMessages;
 
-        // Remove disconnected clients from our local client ID list.
+        network.update(
+            clientsWithTcpMessages
+        );
+
+        // --------------------------------------------------------
+        // Clean up clients whose TCP connection was lost.
+        // --------------------------------------------------------
+        bool lobbyChanged = false;
+
         clientIds.erase(
             std::remove_if(
                 clientIds.begin(),
                 clientIds.end(),
                 [&](short clientId)
                 {
-                    if (network.client_removed(clientId))
+                    if (!network.client_removed(
+                            clientId))
                     {
-                        std::cout
-                            << "Removing disconnected client "
-                            << clientId
-                            << std::endl;
-
-                        int gamePlayerId =
-                            static_cast<int>(clientId) + 1;
-
-                        if (gamePlayerId >= 1 &&
-                            gamePlayerId <= MAX_PLAYERS)
-                        {
-                            udpReady[gamePlayerId - 1] = false;
-                        }
-
-                        return true;
+                        return false;
                     }
 
-                    return false;
+                    std::cout
+                        << "Removing disconnected client "
+                        << clientId
+                        << std::endl;
+
+                    int gamePlayerId =
+                        static_cast<int>(
+                            clientId
+                        ) + 1;
+
+                    if (gamePlayerId >= 1 &&
+                        gamePlayerId <= MAX_PLAYERS)
+                    {
+                        udpReady[
+                            gamePlayerId - 1
+                        ] = false;
+                    }
+
+                    removeLobbyPlayer(
+                        clientId
+                    );
+
+                    lobbyChanged = true;
+                    return true;
                 }
             ),
             clientIds.end()
         );
 
-        // --------------------------------------------------------
-        // Process TCP control messages.
-        // Expected startup:
-        // Client Hello -> Server Welcome -> Server Start(Map)
-        // --------------------------------------------------------
-        for (short clientId : clientsWithTcpMessages)
+        if (lobbyChanged &&
+            !gameStarted)
         {
+            broadcastLobby();
+        }
+
+        // --------------------------------------------------------
+        // TCP lobby/control channel.
+        // --------------------------------------------------------
+        for (short clientId :
+             clientsWithTcpMessages)
+        {
+            if (network.client_removed(
+                    clientId))
+            {
+                continue;
+            }
+
             Frame frame{};
 
             while (network.next_TCP_message(
@@ -528,7 +610,8 @@ int main()
                         frame.type
                     );
 
-                if (type == TcpType::Hello)
+                if (type ==
+                    TcpType::Hello)
                 {
                     TCP_Hello hello{};
 
@@ -551,22 +634,98 @@ int main()
                         clientId
                     );
 
-                    network.send_TCP_Start(
-                        game.getMap(),
-                        clientId
-                    );
+                    auto existing =
+                        std::find_if(
+                            lobbyPlayers.begin(),
+                            lobbyPlayers.end(),
+                            [&](const Lobbied_Player& player)
+                            {
+                                return player.id ==
+                                    clientId;
+                            }
+                        );
+
+                    if (existing ==
+                        lobbyPlayers.end())
+                    {
+                        Lobbied_Player player{};
+                        player.id = clientId;
+                        player.name = hello.name;
+                        player.ready = false;
+
+                        lobbyPlayers.push_back(
+                            player
+                        );
+                    }
+                    else
+                    {
+                        existing->name =
+                            hello.name;
+                    }
+
+                    broadcastLobby();
                 }
-                else if (type == TcpType::Ready)
+                else if (type ==
+                         TcpType::Ready)
                 {
                     TCP_Ready ready{};
-                    interpret_frame(
-                        frame,
-                        &ready
-                    );
+
+                    if (!interpret_frame(
+                            frame,
+                            &ready))
+                    {
+                        continue;
+                    }
+
+                    auto player =
+                        std::find_if(
+                            lobbyPlayers.begin(),
+                            lobbyPlayers.end(),
+                            [&](const Lobbied_Player& candidate)
+                            {
+                                return candidate.id ==
+                                    clientId;
+                            }
+                        );
+
+                    if (player !=
+                        lobbyPlayers.end())
+                    {
+                        player->ready =
+                            ready.ready;
+
+                        std::cout
+                            << player->name
+                            << " is ready."
+                            << std::endl;
+
+                        broadcastLobby();
+                    }
+
+                    if (!gameStarted &&
+                        allPlayersReady())
+                    {
+                        std::cout
+                            << "All players ready. Starting game."
+                            << std::endl;
+
+                        for (short id :
+                             clientIds)
+                        {
+                            network.send_TCP_Start(
+                                game.getMap(),
+                                id
+                            );
+                        }
+
+                        gameStarted = true;
+                    }
                 }
-                else if (type == TcpType::Leave)
+                else if (type ==
+                         TcpType::Leave)
                 {
                     TCP_Leave leave{};
+
                     interpret_frame(
                         frame,
                         &leave
@@ -578,14 +737,35 @@ int main()
                         << " requested to leave."
                         << std::endl;
 
+                    for (short otherId :
+                         clientIds)
+                    {
+                        if (otherId ==
+                            clientId)
+                        {
+                            continue;
+                        }
+
+                        network.send_TCP_PlayerLeft(
+                            LeaveReason::Quit,
+                            clientId,
+                            otherId
+                        );
+                    }
+
+                    removeLobbyPlayer(
+                        clientId
+                    );
+
                     network.remove_client(
                         LeaveReason::Quit,
                         clientId
                     );
-                    
+
                     break;
                 }
-                else if (type == TcpType::Ping)
+                else if (type ==
+                         TcpType::Ping)
                 {
                     network.send_TCP_PingReturn(
                         clientId
@@ -594,66 +774,20 @@ int main()
             }
         }
 
-        // Remove clients that were disconnected or explicitly left
-        // before processing UDP for this frame.
+        // Remove clients explicitly removed while handling Leave.
+        const std::size_t clientsBeforeCleanup =
+            clientIds.size();
+
         clientIds.erase(
             std::remove_if(
                 clientIds.begin(),
                 clientIds.end(),
                 [&](short clientId)
                 {
-                    if (!network.client_removed(clientId))
+                    if (!network.client_removed(
+                            clientId))
                     {
                         return false;
-                    }
-
-                    std::cout
-                        << "Removing disconnected client "
-                        << clientId
-                        << std::endl;
-
-                    int gamePlayerId =
-                        static_cast<int>(clientId) + 1;
-
-                    if (gamePlayerId >= 1 &&
-                        gamePlayerId <= MAX_PLAYERS)
-                    {
-                        udpReady[gamePlayerId - 1] =
-                            false;
-                    }
-
-                    return true;
-                }
-            ),
-            clientIds.end()
-        );
-
-        // --------------------------------------------------------
-        // Process UDP gameplay input.
-        // Registration/ACK is handled internally by Network_API.
-        // --------------------------------------------------------
-        for (short clientId : clientIds)
-        {
-            Datagram datagram{};
-
-            while (network.next_UDP_message(
-                datagram,
-                clientId))
-            {
-                UdpType type =
-                    static_cast<UdpType>(
-                        datagram.type
-                    );
-
-                if (type == UdpType::Input)
-                {
-                    UDP_InputPacket input{};
-
-                    if (!interpret_datagram(
-                            datagram,
-                            &input))
-                    {
-                        continue;
                     }
 
                     int gamePlayerId =
@@ -661,38 +795,107 @@ int main()
                             clientId
                         ) + 1;
 
-                    if (gamePlayerId < 1 ||
-                        gamePlayerId > MAX_PLAYERS)
+                    if (gamePlayerId >= 1 &&
+                        gamePlayerId <= MAX_PLAYERS)
                     {
-                        continue;
+                        udpReady[
+                            gamePlayerId - 1
+                        ] = false;
                     }
 
-                    udpReady[gamePlayerId - 1] =
-                        true;
-
-                    NetCommand command =
-                        static_cast<NetCommand>(
-                            input.flags
-                        );
-
-                    applyCommand(
-                        game,
-                        gamePlayerId,
-                        command
-                    );
-                }
-                else if (type == UdpType::Ping)
-                {
-                    network.send_UDP_PingReturn(
+                    removeLobbyPlayer(
                         clientId
                     );
+
+                    std::cout
+                        << "Removing disconnected client "
+                        << clientId
+                        << std::endl;
+
+                    return true;
+                }
+            ),
+            clientIds.end()
+        );
+
+        if (!gameStarted &&
+            clientIds.size() !=
+                clientsBeforeCleanup)
+        {
+            broadcastLobby();
+        }
+
+        // --------------------------------------------------------
+        // No UDP gameplay until the lobby has started the game.
+        // --------------------------------------------------------
+        if (gameStarted)
+        {
+            for (short clientId :
+                 clientIds)
+            {
+                Datagram datagram{};
+
+                while (network.next_UDP_message(
+                    datagram,
+                    clientId))
+                {
+                    UdpType type =
+                        static_cast<UdpType>(
+                            datagram.type
+                        );
+
+                    if (type ==
+                        UdpType::Input)
+                    {
+                        UDP_InputPacket input{};
+
+                        if (!interpret_datagram(
+                                datagram,
+                                &input))
+                        {
+                            continue;
+                        }
+
+                        int gamePlayerId =
+                            static_cast<int>(
+                                clientId
+                            ) + 1;
+
+                        if (gamePlayerId < 1 ||
+                            gamePlayerId >
+                                MAX_PLAYERS)
+                        {
+                            continue;
+                        }
+
+                        udpReady[
+                            gamePlayerId - 1
+                        ] = true;
+
+                        NetCommand command =
+                            static_cast<
+                                NetCommand
+                            >(
+                                input.flags
+                            );
+
+                        applyCommand(
+                            game,
+                            gamePlayerId,
+                            command
+                        );
+                    }
+                    else if (type ==
+                             UdpType::Ping)
+                    {
+                        network.send_UDP_PingReturn(
+                            clientId
+                        );
+                    }
                 }
             }
         }
 
-        // --------------------------------------------------------
-        // Update authoritative game state.
-        // --------------------------------------------------------
         auto now =
             std::chrono::steady_clock::now();
 
@@ -703,57 +906,59 @@ int main()
 
         lastFrame = now;
 
-        game.updatePlayerActions(
-            deltaTime
-        );
-
-        if (std::chrono::duration_cast<
-                std::chrono::milliseconds>(
-                    now - lastSecond
-                ).count() >= 1000)
+        if (gameStarted)
         {
-            game.updateCookingTimers(1);
-            game.updateOrders(1);
-            lastSecond = now;
-        }
+            game.updatePlayerActions(
+                deltaTime
+            );
 
-        // --------------------------------------------------------
-        // Send authoritative snapshots over UDP.
-        // --------------------------------------------------------
-        if (std::chrono::duration_cast<
-                std::chrono::milliseconds>(
-                    now - lastBroadcast
-                ).count() >= 50)
-        {
-            GameSnapshot snapshot =
-                game.getSnapshot();
-
-            for (short clientId : clientIds)
+            if (std::chrono::duration_cast<
+                    std::chrono::milliseconds>(
+                        now - lastSecond
+                    ).count() >= 1000)
             {
-                int gamePlayerId =
-                    static_cast<int>(
-                        clientId
-                    ) + 1;
-
-                if (gamePlayerId < 1 ||
-                    gamePlayerId > MAX_PLAYERS)
-                {
-                    continue;
-                }
-
-                if (!udpReady[
-                        gamePlayerId - 1])
-                {
-                    continue;
-                }
-
-                network.send_UDP_Snapshot(
-                    snapshot,
-                    clientId
-                );
+                game.updateCookingTimers(1);
+                game.updateOrders(1);
+                lastSecond = now;
             }
 
-            lastBroadcast = now;
+            if (std::chrono::duration_cast<
+                    std::chrono::milliseconds>(
+                        now - lastBroadcast
+                    ).count() >= 50)
+            {
+                GameSnapshot snapshot =
+                    game.getSnapshot();
+
+                for (short clientId :
+                     clientIds)
+                {
+                    int gamePlayerId =
+                        static_cast<int>(
+                            clientId
+                        ) + 1;
+
+                    if (gamePlayerId < 1 ||
+                        gamePlayerId >
+                            MAX_PLAYERS)
+                    {
+                        continue;
+                    }
+
+                    if (!udpReady[
+                            gamePlayerId - 1])
+                    {
+                        continue;
+                    }
+
+                    network.send_UDP_Snapshot(
+                        snapshot,
+                        clientId
+                    );
+                }
+
+                lastBroadcast = now;
+            }
         }
 
         sleep_ms(1);
