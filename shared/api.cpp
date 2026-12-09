@@ -656,6 +656,84 @@ bool Network_API::remove_client_index(LeaveReason reason, short index)
     return true;
 }
 
+//FRAME DECODING
+/*
+Return types:
+
+*/
+bool interpret_frame(const Frame& frame, void* output) {
+    Buffer_Reader R = Buffer_Reader(frame.data.data(), frame.data.size());
+    TCP_LobbyState lobbystate;
+    TCP_Start start;
+
+    switch (static_cast<TcpType>(frame.type)) {
+        case TcpType::Hello:
+            decode(R, *static_cast<TCP_Hello*>(output));
+            return true;
+        case TcpType::Welcome:
+            decode(R, *static_cast<TCP_Hello*>(output));
+            return true;
+        case TcpType::Reject:
+            decode(R, *static_cast<TCP_Reject*>(output));
+            return true;
+        case TcpType::LobbyState:
+            decode(R, lobbystate);
+            from_protocol(lobbystate, *static_cast<std::vector<Lobbied_Player>*>(output));
+            return true;
+        case TcpType::Ready:
+            decode(R, *static_cast<TCP_Ready*>(output));
+            return true;
+        case TcpType::Start:
+            decode(R, start);
+            *static_cast<Map*>(output) = from_protocol(start);
+            return true;
+        case TcpType::Leave:
+            decode(R, *static_cast<TCP_Leave*>(output));
+            return true;
+        case TcpType::PlayerLeft:
+            decode(R, *static_cast<TCP_PlayerLeft*>(output));
+            return true;
+        case TcpType::Ping:
+            decode(R, *static_cast<Ping*>(output));
+            return true;
+        case TcpType::PingReturn:
+            decode(R, *static_cast<PingReturn*>(output));
+            return true;
+    }
+
+    return false;
+}
+
+bool interpret_datagram(const Datagram& D, void* output) {
+    Buffer_Reader R = Buffer_Reader(D.data.data(), D.data.size());
+
+    UDP_Snapshot snapshot;
+
+    switch(static_cast<UdpType>(D.type)) {
+        case UdpType::Input:
+            decode(R, *static_cast<UDP_InputPacket*>(output));
+            return true;
+        case UdpType::Snapshot:
+            decode(R, snapshot);
+            *static_cast<GameSnapshot*>(output) = from_protocol(snapshot);
+            return true;
+        case UdpType::Ping:
+            decode(R, *static_cast<Ping*>(output));
+            return true;
+        case UdpType::PingReturn:
+            decode(R, *static_cast<PingReturn*>(output));
+            return true;
+        case UdpType::Registration:
+            decode(R, *static_cast<UDP_Registration*>(output));
+            return true;
+        case UdpType::Registration_ACK:
+            decode(R, *static_cast<UDP_RegistrationACK*>(output));
+            return true;
+    }
+
+    return false;
+}
+
 // ============================================================
 // ORDER SNAPSHOT to/from protocol
 // ============================================================

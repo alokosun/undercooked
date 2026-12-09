@@ -103,6 +103,9 @@ class Network_API {
         bool remove_client_index(LeaveReason reason, short index);
 };
 
+bool interpret_frame(const Frame& frame, void* output);
+bool interpret_datagram(const Datagram& D, void* output);
+
 UDP_OrderSnapshot to_protocol (const OrderSnapshot& s);
 OrderSnapshot from_protocol (const UDP_OrderSnapshot& su);
 
