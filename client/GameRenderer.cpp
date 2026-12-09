@@ -1477,4 +1477,3 @@ void GameRenderer::drawPolishEffects(sf::RenderWindow& window, const GameSnapsho
              sf::Color::Transparent,sf::Color(255,158,65,170),1.f);
     }
 }
-

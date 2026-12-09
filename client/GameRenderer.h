@@ -2,6 +2,7 @@
 #define GAME_RENDERER_H
 
 #include <SFML/Graphics.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -35,7 +36,6 @@ private:
     float polishScoreTimer = 0.f;
     float polishPhase = 0.f;
     void drawPolishEffects(sf::RenderWindow& window, const GameSnapshot& snapshot);
-
 
     float orderPopTimers[MAX_ORDERS];
     int previousOrderCount;
