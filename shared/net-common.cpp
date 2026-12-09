@@ -110,22 +110,40 @@ void write_udp_datagram(const uint8_t* data, size_t len, const UdpType& type, sh
 }
 
 //basic UDP Error checking and returns type
-UdpCheck parse_udp_datagram(const uint8_t* data, size_t bytes_received, Datagram& out) {
-  //size checks
-  if (bytes_received < 1) return UdpCheck::TooSmall;
-  if (bytes_received > MAX_UDP_SIZE) return UdpCheck::TooLarge;
+UdpCheck parse_udp_datagram(
+    const uint8_t* data,
+    size_t bytes_received,
+    Datagram& out
+)
+{
+    if (bytes_received < 2)
+    {
+        return UdpCheck::TooSmall;
+    }
 
-  //check type
-  out.type = data[0];
-  if (!is_known_udp_type(out.type)) return UdpCheck::UnknownType;
+    if (bytes_received > MAX_UDP_SIZE)
+    {
+        return UdpCheck::TooLarge;
+    }
 
-  //extract id
-  out.type = data[1];
+    out.type = data[0];
 
-  //extract data
-  for (unsigned int i = 3; i < bytes_received; i++) {
-    out.data.push_back(data[i]);
-  }
+    if (!is_known_udp_type(out.type))
+    {
+        return UdpCheck::UnknownType;
+    }
 
-  return UdpCheck::Ok;
+    out.client_id =
+        static_cast<short>(data[1]);
+
+    out.data.clear();
+
+    for (unsigned int i = 2;
+         i < bytes_received;
+         i++)
+    {
+        out.data.push_back(data[i]);
+    }
+
+    return UdpCheck::Ok;
 }

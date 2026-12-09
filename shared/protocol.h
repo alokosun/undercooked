@@ -74,7 +74,7 @@ constexpr uint8_t kFlagPickup   = 1 << 4;
 constexpr uint8_t kFlagDrop     = 1 << 5;
 
 inline bool is_known_tcp_type(uint8_t t) { return t >= 1 && t <= 11; }
-inline bool is_known_udp_type(uint8_t t) { return t >= 1 && t <= 4; }
+inline bool is_known_udp_type(uint8_t t) { return t <= static_cast<uint8_t>( UdpType::Registration_ACK ); }
 
 // 1 to max name length - printable ASCII characters (no control characters).
 bool valid_name(const std::string& name);
