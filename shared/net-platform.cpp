@@ -318,14 +318,25 @@ IoResult connect_to(Socket& s, const Address& addr) {
 //sends UDP datagram to address/port
 IoResult udp_send(Socket& s, const Address& address, const uint8_t* buffer, size_t len) {
     sockaddr_in sock = Address_to_sockaddr(address);
-    int bytes_sent = static_cast<int>(sendto(
-        s, //socket 
-        buffer, //data
-        static_cast<int>(len), //length of data
-        0, //flags. Hint: there are none
-        reinterpret_cast<sockaddr*>(&sock), //sockaddr
-        sizeof(sock) //size of sockaddr
-    )); //returns number of bytes sent
+    #if _WIN32
+            int bytes_sent = static_cast<int>(sendto(
+            s, //socket 
+            reinterpret_cast<const char*>(buffer), //data
+            static_cast<int>(len), //length of data
+            0, //flags. Hint: there are none
+            reinterpret_cast<sockaddr*>(&sock), //sockaddr
+            sizeof(sock) //size of sockaddr
+        )); //returns number of bytes sent
+    #else //linux
+        int bytes_sent = static_cast<int>(sendto(
+            s, //socket 
+            buffer, //data
+            static_cast<int>(len), //length of data
+            0, //flags. Hint: there are none
+            reinterpret_cast<sockaddr*>(&sock), //sockaddr
+            sizeof(sock) //size of sockaddr
+        )); //returns number of bytes sent
+    #endif
     if (bytes_sent < 0) return fail_result(true); //fail condition
 
     //package into IoResult
@@ -340,14 +351,25 @@ IoResult udp_recv(Socket& s, uint8_t* buffer, size_t len, Address* address) {
     sockaddr_in sock;
     SocketLength sock_len = sizeof(sock);
     std::memset(&sock, 0, sizeof(sock)); //initializes memory to 0
-    int bytes_received = static_cast<int>(recvfrom(
-        s, // socket
-        buffer, //data
-        static_cast<int>(len), //data length
-        0, //flag
-        reinterpret_cast<sockaddr*>(&sock), //sockaddr
-        &sock_len //length
-    )); //returns bytes received
+    #if _WIN32
+        int bytes_received = static_cast<int>(recvfrom(
+            s, // socket
+            reinterpret_cast<char*>(buffer), //data
+            static_cast<int>(len), //data length
+            0, //flag
+            reinterpret_cast<sockaddr*>(&sock), //sockaddr
+            &sock_len //length
+        )); //returns bytes received
+        #else
+        int bytes_received = static_cast<int>(recvfrom(
+            s, // socket
+            buffer, //data
+            static_cast<int>(len), //data length
+            0, //flag
+            reinterpret_cast<sockaddr*>(&sock), //sockaddr
+            &sock_len //length
+        )); //returns bytes received
+    #endif
 
     if (bytes_received < 0) return fail_result(true); //fail condition
     if (address) *address = sockaddr_to_Address(sock); //convert address if there is one

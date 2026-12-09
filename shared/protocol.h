@@ -38,8 +38,7 @@
 #include "Settings.h"
 #include "Settings.h"
 
-const short PROTOCOL_VERSION = 1;
-const short INPUT_REDUNDANCY = 4;
+const short PROTOCOL_VERSION = 2;
 
 using PlayerId = uint8_t;
 const PlayerId InvalidPlayer = 0xFF;
@@ -75,7 +74,7 @@ constexpr uint8_t kFlagPickup   = 1 << 4;
 constexpr uint8_t kFlagDrop     = 1 << 5;
 
 inline bool is_known_tcp_type(uint8_t t) { return t >= 1 && t <= 11; }
-inline bool is_known_udp_type(uint8_t t) { return t >= 1 && t <= 4; }
+inline bool is_known_udp_type(uint8_t t) { return t <= static_cast<uint8_t>( UdpType::Registration_ACK ); }
 
 // 1 to max name length - printable ASCII characters (no control characters).
 bool valid_name(const std::string& name);
@@ -135,16 +134,8 @@ struct UDP_RegistrationACK {
   uint8_t player_id;
 };
 
-//member of UDP_InputPacket
-struct UDP_InputState {
-  int8_t move_x = 0;  // -1, 0, +1
-  int8_t move_y = 0;  // -1, 0, +1
-  uint8_t buttons = 0;
-};
-
 struct UDP_InputPacket {
-  uint8_t count = 0;  // 1..kInputRedundancy, newest first
-  UDP_InputState inputs[INPUT_REDUNDANCY];
+  uint8_t flags;
 };
 
 //memnber of UDP_Snapshot

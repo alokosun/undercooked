@@ -3,15 +3,13 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "GameRenderer.h"
 #include "GameSnapshot.h"
 #include "Settings.h"
 #include "api.h"
-#include "net-platform.h"
-#include "packetmaker.h"
 #include "protocol.h"
-#include "serialization.h"
 
 enum class NetCommand : uint8_t
 {
@@ -27,97 +25,13 @@ enum class NetCommand : uint8_t
     Patty
 };
 
-bool sendCommand(
-    Socket& udpSocket,
-    const Address& server,
-    uint8_t playerId,
-    NetCommand command
-)
-{
-    uint8_t packet[3];
-
-    packet[0] = static_cast<uint8_t>(UdpType::Input);
-    packet[1] = playerId;
-    packet[2] = static_cast<uint8_t>(command);
-
-    IoResult sent =
-        udp_send(
-            udpSocket,
-            server,
-            packet,
-            sizeof(packet)
-        );
-
-    return sent.result == Result::Ok;
-}
-
-bool receiveLatestSnapshot(
-    Socket& udpSocket,
-    GameSnapshot& latestSnapshot
-)
-{
-    bool receivedAny = false;
-
-    while (true)
-    {
-        uint8_t packet[MAX_UDP_SIZE]{};
-        Address from{};
-
-        IoResult received =
-            udp_recv(
-                udpSocket,
-                packet,
-                sizeof(packet),
-                &from
-            );
-
-        if (received.result == Result::WouldBlock)
-        {
-            break;
-        }
-
-        if (received.result != Result::Ok)
-        {
-            break;
-        }
-
-        if (received.bytes < 2)
-        {
-            continue;
-        }
-
-        if (packet[0] !=
-            static_cast<uint8_t>(UdpType::Snapshot))
-        {
-            continue;
-        }
-
-        Buffer_Reader reader(
-            packet + 1,
-            static_cast<size_t>(received.bytes - 1)
-        );
-
-        UDP_Snapshot protocolSnapshot{};
-        decode(reader, protocolSnapshot);
-
-        if (!reader.ok())
-        {
-            continue;
-        }
-
-        latestSnapshot =
-            from_protocol(protocolSnapshot);
-
-        receivedAny = true;
-    }
-
-    return receivedAny;
-}
-
 int main(int argc, char* argv[])
 {
-    std::string hostname = "127.0.0.1";
-    uint8_t playerId = 1;
+    std::string hostname =
+        "127.0.0.1";
+
+    std::string playerName =
+        "Player";
 
     if (argc >= 2)
     {
@@ -126,84 +40,51 @@ int main(int argc, char* argv[])
 
     if (argc >= 3)
     {
-        int requestedPlayer = std::stoi(argv[2]);
-
-        if (requestedPlayer == 1 ||
-            requestedPlayer == 2)
-        {
-            playerId =
-                static_cast<uint8_t>(
-                    requestedPlayer
-                );
-        }
+        playerName = argv[2];
     }
 
-    if (!platform_init())
+    Network_API network(false);
+
+    if (!network.is_valid())
     {
         std::cerr
-            << "Network platform initialization failed."
+            << "Could not initialize networking."
             << std::endl;
         return 1;
     }
 
-    Socket udpSocket = udp_create();
-
-    if (!valid_socket(udpSocket))
+    if (!network.TCP_connect_to_server(
+            hostname))
     {
         std::cerr
-            << "Could not create UDP socket."
+            << "TCP connection failed."
             << std::endl;
-        platform_shutdown();
+
+        network.close();
         return 1;
     }
 
-    if (!set_nonblocking(udpSocket))
+    if (!network.send_TCP_Hello(
+            playerName))
     {
         std::cerr
-            << "Could not set UDP socket nonblocking."
-            << std::endl;
-        close_socket(udpSocket);
-        platform_shutdown();
-        return 1;
-    }
-
-    Address server{};
-
-    if (!resolve(
-            hostname,
-            UDP_PORT,
-            server))
-    {
-        std::cerr
-            << "Could not resolve server: "
-            << hostname
+            << "Could not queue TCP Hello."
             << std::endl;
 
-        close_socket(udpSocket);
-        platform_shutdown();
+        network.close();
         return 1;
     }
 
     std::cout
-        << "Connecting gameplay client to "
-        << server.to_string()
-        << " as Player "
-        << static_cast<int>(playerId)
+        << "Connected to "
+        << hostname
+        << ". Waiting for Welcome and Start..."
         << std::endl;
-
-    // First packet registers this UDP endpoint with the server.
-    sendCommand(
-        udpSocket,
-        server,
-        playerId,
-        NetCommand::Hello
-    );
-
-    constexpr int TILE_SIZE = 64;
 
     sf::RenderWindow window(
         sf::VideoMode(
-            940, 600
+            940,
+            600
         ),
         "Undercooked - Network Client"
     );
@@ -211,21 +92,118 @@ int main(int argc, char* argv[])
     window.setFramerateLimit(60);
 
     GameRenderer renderer;
-    renderer.setLocalPlayerId(static_cast<int>(playerId));
 
     GameSnapshot latestSnapshot{};
     latestSnapshot.playerCount = 0;
 
     sf::Clock frameClock;
-    sf::Clock registrationClock;
+    sf::Clock registrationProbeClock;
 
+    bool receivedWelcome = false;
+    bool receivedStart = false;
     bool hasSnapshot = false;
+
+    int localGamePlayerId = 0;
+
+    Map serverMap{};
 
     while (window.isOpen())
     {
         float deltaTime =
             frameClock.restart().asSeconds();
 
+        // --------------------------------------------------------
+        // Let Network_API receive/flush TCP and handle UDP
+        // registration internally.
+        // --------------------------------------------------------
+        std::vector<short> tcpMessages;
+        network.update(tcpMessages);
+
+        // Client-side TCP messages all come from the server,
+        // so no client ID argument is needed here.
+        Frame frame{};
+
+        while (network.next_TCP_message(
+            frame))
+        {
+            TcpType type =
+                static_cast<TcpType>(
+                    frame.type
+                );
+
+            if (type == TcpType::Welcome)
+            {
+                TCP_Welcome welcome{};
+
+                if (interpret_frame(
+                        frame,
+                        &welcome))
+                {
+                    // Grace's network IDs are 0/1.
+                    // GameState/rendering IDs are 1/2.
+                    localGamePlayerId =
+                        static_cast<int>(
+                            welcome.id
+                        ) + 1;
+
+                    receivedWelcome = true;
+
+                    std::cout
+                        << "Assigned as Game Player "
+                        << localGamePlayerId
+                        << std::endl;
+
+                    // Keep this if your current GameRenderer has
+                    // setLocalPlayerId(). If it does not, remove
+                    // this one line; networking does not depend on it.
+                    renderer.setLocalPlayerId(
+                        localGamePlayerId
+                    );
+                }
+            }
+            else if (type ==
+                     TcpType::Start)
+            {
+                if (interpret_frame(
+                        frame,
+                        &serverMap))
+                {
+                    receivedStart = true;
+
+                    std::cout
+                        << "Received starting map: "
+                        << serverMap.getWidth()
+                        << "x"
+                        << serverMap.getHeight()
+                        << std::endl;
+                }
+            }
+            else if (type ==
+                     TcpType::Reject)
+            {
+                TCP_Reject reject{};
+
+                interpret_frame(
+                    frame,
+                    &reject
+                );
+
+                std::cerr
+                    << "Server rejected connection."
+                    << std::endl;
+
+                window.close();
+            }
+            else if (type ==
+                     TcpType::Ping)
+            {
+                network.send_TCP_PingReturn();
+            }
+        }
+
+        // --------------------------------------------------------
+        // SFML input -> UDP_InputPacket through Network_API.
+        // --------------------------------------------------------
         sf::Event event{};
 
         while (window.pollEvent(event))
@@ -234,6 +212,7 @@ int main(int argc, char* argv[])
                 sf::Event::Closed)
             {
                 window.close();
+                continue;
             }
 
             if (event.type !=
@@ -251,42 +230,51 @@ int main(int argc, char* argv[])
             {
                 case sf::Keyboard::W:
                 case sf::Keyboard::Up:
-                    command = NetCommand::MoveUp;
+                    command =
+                        NetCommand::MoveUp;
                     break;
 
                 case sf::Keyboard::S:
                 case sf::Keyboard::Down:
-                    command = NetCommand::MoveDown;
+                    command =
+                        NetCommand::MoveDown;
                     break;
 
                 case sf::Keyboard::A:
                 case sf::Keyboard::Left:
-                    command = NetCommand::MoveLeft;
+                    command =
+                        NetCommand::MoveLeft;
                     break;
 
                 case sf::Keyboard::D:
                 case sf::Keyboard::Right:
-                    command = NetCommand::MoveRight;
+                    command =
+                        NetCommand::MoveRight;
                     break;
 
                 case sf::Keyboard::E:
-                    command = NetCommand::Interact;
+                    command =
+                        NetCommand::Interact;
                     break;
 
                 case sf::Keyboard::Num1:
-                    command = NetCommand::Lettuce;
+                    command =
+                        NetCommand::Lettuce;
                     break;
 
                 case sf::Keyboard::Num2:
-                    command = NetCommand::Tomato;
+                    command =
+                        NetCommand::Tomato;
                     break;
 
                 case sf::Keyboard::Num3:
-                    command = NetCommand::Bun;
+                    command =
+                        NetCommand::Bun;
                     break;
 
                 case sf::Keyboard::Num4:
-                    command = NetCommand::Patty;
+                    command =
+                        NetCommand::Patty;
                     break;
 
                 case sf::Keyboard::Escape:
@@ -299,44 +287,78 @@ int main(int argc, char* argv[])
                     break;
             }
 
-            if (shouldSend)
+            if (shouldSend &&
+                receivedWelcome &&
+                receivedStart)
             {
-                sendCommand(
-                    udpSocket,
-                    server,
-                    playerId,
-                    command
+                network.send_UDP_Input(
+                    static_cast<uint8_t>(
+                        command
+                    )
                 );
             }
         }
 
-        // Re-register periodically until the first snapshot arrives.
-        if (!hasSnapshot &&
-            registrationClock.getElapsedTime().asSeconds()
-                >= 1.0f)
+        // Send a harmless Input(Hello=0) periodically until the
+        // first snapshot arrives. This gives the server a positive
+        // signal that UDP registration is complete and prevents it
+        // from sending snapshots to an unregistered endpoint.
+        if (receivedWelcome &&
+            receivedStart &&
+            !hasSnapshot &&
+            registrationProbeClock
+                .getElapsedTime()
+                .asSeconds() >= 0.5f)
         {
-            sendCommand(
-                udpSocket,
-                server,
-                playerId,
-                NetCommand::Hello
+            network.send_UDP_Input(
+                static_cast<uint8_t>(
+                    NetCommand::Hello
+                )
             );
 
-            registrationClock.restart();
+            registrationProbeClock.restart();
         }
 
-        if (receiveLatestSnapshot(
-                udpSocket,
-                latestSnapshot))
-        {
-            if (!hasSnapshot)
-            {
-                std::cout
-                    << "Receiving authoritative snapshots."
-                    << std::endl;
-            }
+        // --------------------------------------------------------
+        // Receive authoritative snapshots through Network_API.
+        // --------------------------------------------------------
+        Datagram datagram{};
 
-            hasSnapshot = true;
+        while (network.next_UDP_message(
+            datagram))
+        {
+            UdpType type =
+                static_cast<UdpType>(
+                    datagram.type
+                );
+
+            if (type ==
+                UdpType::Snapshot)
+            {
+                GameSnapshot snapshot{};
+
+                if (interpret_datagram(
+                        datagram,
+                        &snapshot))
+                {
+                    latestSnapshot =
+                        snapshot;
+
+                    if (!hasSnapshot)
+                    {
+                        std::cout
+                            << "Receiving authoritative snapshots."
+                            << std::endl;
+                    }
+
+                    hasSnapshot = true;
+                }
+            }
+            else if (type ==
+                     UdpType::Ping)
+            {
+                network.send_UDP_PingReturn();
+            }
         }
 
         if (hasSnapshot)
@@ -348,7 +370,11 @@ int main(int argc, char* argv[])
         }
 
         window.clear(
-            sf::Color(35, 38, 42)
+            sf::Color(
+                35,
+                38,
+                42
+            )
         );
 
         if (hasSnapshot)
@@ -362,8 +388,14 @@ int main(int argc, char* argv[])
         window.display();
     }
 
-    close_socket(udpSocket);
-    platform_shutdown();
+    // Queue a clean TCP leave message, give Network_API one update
+    // to flush it, then close both TCP and UDP sockets.
+    network.send_TCP_Leave();
+
+    std::vector<short> finalMessages;
+    network.update(finalMessages);
+
+    network.close();
 
     return 0;
 }

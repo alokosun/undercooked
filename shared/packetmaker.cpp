@@ -70,6 +70,7 @@ void decode(Buffer_Reader& r, TCP_LobbyState& s) {
     }
 }
 
+//Ready
 void encode(Buffer_Writer& w, const TCP_Ready& r) {
     w.boolean(r.ready);
 }
@@ -127,6 +128,13 @@ void encode(Buffer_Writer& w, const UDP_RegistrationACK& R) {
 }
 void decode(Buffer_Reader& r, UDP_RegistrationACK& R) {
     R.player_id = r.u8();
+}
+
+void encode(Buffer_Writer& w, const UDP_InputPacket& i) {
+    w.u8(i.flags);
+}
+void decode(Buffer_Reader& r, UDP_InputPacket& i) {
+    i.flags = r.u8();
 }
 
 //GAME SNAPSHOT

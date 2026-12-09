@@ -24,7 +24,7 @@ int main() {
     auto next_ping = clock::now() + std::chrono::seconds(2);
 
     while (true) {
-        std::vector<int> clients_with_messages;
+        std::vector<short> clients_with_messages;
         net.update(clients_with_messages);
 
         // Registration_ACK is consumed internally by UDP_receive().
