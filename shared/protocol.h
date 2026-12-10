@@ -4,25 +4,26 @@
 // TCP control channel. Frame = [u16 length][u8 type][payload]; length counts the
 // type byte plus the payload (so length >= 1). Big-endian.
 //
-//  Type        Dir   Payload                                      Notes
-//  Hello       C->S  u32 version, str name                        first message
-//  Welcome     S->C  u8 id, u64 token, u16 udp_port, u8 tick_rate reply to Hello
-//  Reject      S->C  u8 reason                                    then server closes
-//  LobbyState  S->C  u8 level, u8 n, n * (id,name,ready,chef)     on every change
-//  Ready       C->S  bool ready
-//  Start       S->C  u8 w, u8 h, w*h tiles, u8 n, n*(id,x,y), u32 start_tick
-//  Leave       C->S  (empty)                                      clean quit
-//  PlayerLeft  S->C  u8 id, u8 reason
-//  Ping/PingReturn   both  u32 nonce                                    heartbeat / RTT
+//  Type              Dir   Payload                                      Notes
+//  Hello             C->S  u32 version, str name                        first message
+//  Welcome           S->C  u8 id                                        reply to Hello
+//  Reject            S->C  u8 reason                                    then server closes
+//  LobbyState        S->C  u8 level, u8 n, n * (id,name,ready)          on every change
+//  Ready             C->S  bool ready
+//  Start             S->C  u8 w, u8 h, n*(id,x,y)                       map info for start of game
+//  Leave             C->S  (empty)                                      clean quit
+//  PlayerLeft        S->C  u8 id, u8 reason
+//  Ping/PingReturn   both  u32 nonce                                    
 //
 // UDP game channel. Packet = [UdpHeader (10 bytes)][payload]. Loss is expected.
 //
-//  Type      Dir   Payload                                        Loss handling
-//  UdpHello  C->S  u64 token                                      resent until acked
-//  UdpAck    S->C  u8 player_id                                   resend triggers re-ack
-//  Input     C->S  u8 n, n * (u32 tick, i8 mx, i8 my, u8 btns)    last N inputs repeated
-//  Snapshot  S->C  u32 tick,u16 time_left,u16 score,u8 n,        full state; next one
-//                  n * (id, i16 x, i16 y, facing, held, flags)    replaces a lost one
+//  Type                Dir   Payload
+//  Registration        C->S  u8 player_id
+//  RegistrationACK     S->C  u8 player_id
+//  Input               C->S  u8 flags
+//  Snapshot            S->C  u16 time_left,u16 score,u8 num_players, Players * num_players,
+//                              num_orders, Orders * num_orders, num_stations, Station * num_stations
+//  Ping/PingReturn     both  u32 nonce
 // ---------------------------------------------------------------------------
 
 #pragma once
