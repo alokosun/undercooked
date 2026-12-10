@@ -58,12 +58,10 @@ Network_API::Network_API(bool host_) {
     }
 
     //bind UDP socket (host only)
-    if (host) {
-        if (!bind_port(UDP.socket, UDP_PORT)) {
-            std::cerr << "Error binding UDP Port" << std::endl;
-            close();
-            return;
-        }
+    if (!bind_port(UDP.socket, UDP_PORT)) {
+        std::cerr << "Error binding UDP Port" << std::endl;
+        close();
+        return;
     }
 
     //set UDP socket to nonblocking
@@ -591,11 +589,14 @@ UDP_ReceiveResult Network_API::UDP_receive() {
     ); 
 
     //handle would block
-    if (R.result == Result::WouldBlock) return UDP_ReceiveResult::NoData;
+    if (R.result == Result::WouldBlock || R.result == Result::Ignorable) return UDP_ReceiveResult::NoData;
 
     //handle failures
     if ((R.result != Result::Ok) || R.bytes < 0) {
-        std::cerr << "Receiving UDP datagram failed" << std::endl;
+        std::cerr << "Receiving UDP datagram failed."
+                << "\nResult: " << static_cast<int>(R.result)
+                << "\nOS error: " << R.os_error
+                << std::endl;
         return UDP_ReceiveResult::Discarded;
     }
 
