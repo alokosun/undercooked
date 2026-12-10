@@ -2,6 +2,7 @@
 #define GAME_RENDERER_H
 
 #include <SFML/Graphics.hpp>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -26,13 +27,15 @@ private:
 
     // Presentation-only state; never modifies the authoritative snapshot.
     int polishLocalPlayerId = 0;
+    // Debug inventory is hidden during normal gameplay.
+    bool polishDebugVisible = false;
+    bool polishDebugKeyHeld = false;
     bool polishScoreKnown = false;
     int polishPreviousScore = 0;
     int polishScoreGain = 0;
     float polishScoreTimer = 0.f;
     float polishPhase = 0.f;
     void drawPolishEffects(sf::RenderWindow& window, const GameSnapshot& snapshot);
-
 
     float orderPopTimers[MAX_ORDERS];
     int previousOrderCount;

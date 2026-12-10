@@ -9,6 +9,9 @@ Network_API::Network_API(bool host_) {
     platform_init();
 
     host = host_;
+    id = INVALID_ID;
+    UDP_registered = false;
+    valid = false;
 
     //TCP socket creation
     TCP.ID = TCP_ID;
@@ -143,7 +146,9 @@ void Network_API::update(std::vector<short>& clients_with_messages) {
             break;
     }
 
-    if (!host && !UDP_registered) {
+    if (!host &&
+        id != INVALID_ID &&
+        !UDP_registered) {
         send_UDP_Registration();
     }
 
@@ -209,8 +214,6 @@ bool Network_API::TCP_connect_to_server(const std::string& hostname) {
 
     std::cout << "Connected to host\n";
 
-    send_UDP_Registration();
-
     return true;
 }
 
@@ -229,6 +232,22 @@ bool Network_API::next_TCP_message(Frame& F, short client_id) {
         if (s == Status::NeedMore) std::cerr << "TCP packet not received in its entirety" << std::endl;
         else if (s != Status::NoData) std::cerr << "Error occurred when extracting frame: " << to_string(s) << std::endl;
         return false;
+    }
+
+    // Client learns its server-assigned ID from the Welcome frame.
+    // UDP registration must not begin until this ID is known.
+    if (!host &&
+        F.type == static_cast<uint8_t>(TcpType::Welcome)) {
+        Buffer_Reader R(F.data.data(), F.data.size());
+        TCP_Welcome welcome {};
+        decode(R, welcome);
+
+        if (!R.ok()) {
+            std::cerr << "Failed to decode TCP Welcome frame" << std::endl;
+            return false;
+        }
+
+        id = static_cast<short>(welcome.id);
     }
 
     return true;
@@ -671,7 +690,7 @@ bool interpret_frame(const Frame& frame, void* output) {
             decode(R, *static_cast<TCP_Hello*>(output));
             return true;
         case TcpType::Welcome:
-            decode(R, *static_cast<TCP_Hello*>(output));
+            decode(R, *static_cast<TCP_Welcome*>(output));
             return true;
         case TcpType::Reject:
             decode(R, *static_cast<TCP_Reject*>(output));

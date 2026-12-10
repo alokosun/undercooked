@@ -1,4 +1,5 @@
 #include "GameRenderer.h"
+#include <SFML/Window/Keyboard.hpp>
 
 // Undercooked frontend polish (UI only)
 #include <algorithm>
@@ -762,14 +763,29 @@ void GameRenderer::drawHUD(
         if(o.completed) ++done; else if(o.expired) ++expired; else ++active;
     }
     text(window,font,"Active: "+std::to_string(active)+"   Completed: "+std::to_string(done)+"   Expired: "+std::to_string(expired),220,524,16,cream,true);
-    text(window,font,"Face a station, then press E to interact.",220,554,14,muted);
     if (polishScoreTimer>0.f) {
         const float rise=(1.f-polishScoreTimer/1.8f)*15.f;
         sf::Color c=green; c.a=static_cast<sf::Uint8>(255.f*clamp01(polishScoreTimer/.45f));
         text(window,font,"+"+std::to_string(polishScoreGain),115,552-rise,23,c,true);
     }
 
-    text(window,font,"CHEF INVENTORY",658,233,12,muted,true);
+    // Undercooked final UI: bottom-aligned controls
+    text(window,font,"CONTROLS",658,478,12,muted,true);
+    text(window,font,"WASD / arrows   Move",658,500,14,cream);
+    text(window,font,"E   Interact with facing station",658,523,14,cream);
+    text(window,font,"Esc   Exit",658,546,14,cream);
+    text(window,font,"F3   Toggle debug",658,569,12,muted);
+
+    // Undercooked clean UI: optional chef debug inventory
+    // A press toggles once, even if F3 is held over several rendered frames.
+    const bool debugKeyDown = window.hasFocus() && sf::Keyboard::isKeyPressed(sf::Keyboard::F3);
+    if (debugKeyDown && !polishDebugKeyHeld)
+        polishDebugVisible = !polishDebugVisible;
+    polishDebugKeyHeld = debugKeyDown;
+    if (!polishDebugVisible) return;
+
+    rect(window,658,465,264,1,sf::Color(91,111,120));
+    text(window,font,"DEBUG: CHEF INVENTORY",658,233,12,muted,true);
     for(int i=0;i<snapshot.playerCount && i<MAX_PLAYERS && i<2;++i) {
         const auto& p=snapshot.players[i];
         const float y=253.f+i*85.f;
@@ -803,13 +819,6 @@ void GameRenderer::drawHUD(
         std::string status = p.currentAction!=PlayerAction::Idle ? actionName(p.currentAction) : (isStation(tile)?std::string("Facing: ")+stationName(tile):"Facing: open space");
         text(window,font,status,660,y+56,12,muted);
     }
-    text(window,font,"CONTROLS",658,435,12,muted,true);
-    text(window,font,"WASD / arrows   Move",658,457,14,cream);
-    text(window,font,"E   Interact with facing station",658,480,14,cream);
-    text(window,font,"1 Lettuce  2 Tomato  3 Bun  4 Patty",658,503,12,cream);
-    text(window,font,"Esc   Exit",658,525,14,cream);
-    rect(window,658,554,264,1,sf::Color(91,111,120));
-    text(window,font,"Gold outline: your target station",658,565,12,gold);
 }
 
 
@@ -1468,4 +1477,3 @@ void GameRenderer::drawPolishEffects(sf::RenderWindow& window, const GameSnapsho
              sf::Color::Transparent,sf::Color(255,158,65,170),1.f);
     }
 }
-
