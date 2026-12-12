@@ -1,5 +1,7 @@
 # undercooked
-A two-player networked cooking game using TCP/UDP socket programming and a Raspberry Pi server.
+A two-player networked cooking game using TCP/UDP socket programming and a Raspberry Pi server. Operates using two files:
+- `host.out` - runs a host. Compiled for the Raspberry Pi's AARM64 architecture in `build/host/host.out`
+- `client.out/client.exe {IPv4 address}` - connects to the specified IP address. If argument not included, defualts to loopback address 128.0.0.1. `build/linux/client.out` is for Linux, and `build/windows/client.exe` is for Windows. Both programs should run identically even though they compile differently.
 
 # Compilation and Build Guide
 
